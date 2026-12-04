@@ -22,6 +22,7 @@ target_include_directories(txsound_common INTERFACE ${CMAKE_CURRENT_LIST_DIR}/So
 
 set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/Loudness.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/LoudnessAnalyzer.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp
     CACHE INTERNAL "Fuentes comunes sin interfaz (tambien para pruebas)")
 

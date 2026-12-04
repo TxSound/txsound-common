@@ -7,7 +7,7 @@ Piezas compartidas por los plugins de TxSound (Channel Strip, FX, Trigger, Pitch
 | `Source/ui` | Aspecto TxSound (`TXLookAndFeel`), VU de aguja, analizador por tercios, ayuda contextual (`HelpLibrary`), ventana de licencia, ventana «Sobre estos plugins» (`AboutWindow`) |
 | `Source/learn` | Base del botón «Aprender» (C++ puro, sin JUCE): captura en tiempo real y análisis (umbral/redisparo, RT60, tonalidad) |
 | `Resources/help/es.json` | Textos comunes de la suite (`about_*`) |
-| `Source/dsp` | Biquad, medidor de sonoridad (LUFS), FIFO del analizador, ruido del modo demo |
+| `Source/dsp` | Biquad, medidor de sonoridad (LUFS), analizador de entrega (`LoudnessAnalyzer`: M/S/I, maximos, LRA Tech 3342, pico verdadero con excesos, integrada de dialogo e historial), detector de pico verdadero (`TruePeakDetector`), detector de voz (`SpeechDetector`), FIFO del analizador, ruido del modo demo |
 | `Source/licensing` | Licencias sin servidor (RSA-2048, hasta 2 equipos, campo producto) y la clave **pública** |
 | `Tools` | `TxLicencias`: genera claves, firma y comprueba licencias |
 
