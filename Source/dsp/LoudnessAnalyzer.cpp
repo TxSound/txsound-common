@@ -118,7 +118,7 @@ void LoudnessAnalyzer::reset()
     overOpen = false;
     samplePosition = nextPosition;
 
-    for (auto* a : { &momentary, &shortTerm, &integrated, &integratedDialogue, &maxMomentary,
+    for (auto* a : { &momentary, &shortTerm, &integrated, &integratedDialogue, &integratedDialogue1, &maxMomentary,
                      &maxShortTerm, &truePeakMax, &samplePeakMax, &recentTruePeak })
         a->store (floorLufs);
     lra.store (0.0f);
@@ -262,6 +262,7 @@ void LoudnessAnalyzer::finishSubBlock()
         }
         integrated.store (blocks.gatedLoudness (-10.0f));
         integratedDialogue.store (dialogue.gatedLoudness (-10.0f));
+        integratedDialogue1.store (dialogue.gatedLoudness (-1000.0f));   // sin puerta relativa
         speechPercent.store (totalBlocks > 0 ? 100.0f * (float) speechBlocks / (float) totalBlocks : 0.0f);
     }
 

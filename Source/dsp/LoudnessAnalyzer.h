@@ -16,7 +16,8 @@ namespace tx
     Analizador de sonoridad completo para entrega (EBU R128 / ITU-R BS.1770-4):
       - Momentanea (400 ms) y corto plazo (3 s) con sus maximos.
       - Integrada de programa (puerta absoluta -70 LUFS y relativa -10 LU).
-      - Integrada de dialogo: misma medida solo sobre los bloques con voz (SpeechDetector).
+      - Integrada de dialogo: misma medida solo sobre los bloques con voz (SpeechDetector), en dos
+        variantes: con puerta relativa (BS.1770-4) y sin ella (BS.1770-1, la que pide Netflix).
       - LRA segun EBU Tech 3342 (corto plazo cada 100 ms, puertas -70 LUFS y -20 LU, p10-p95).
       - Pico verdadero (TruePeakDetector) y pico de muestra, con lista de excesos sobre un umbral.
       - Historial cada 100 ms (M, S, pico verdadero del tramo, voz) para graficas e informes.
@@ -63,6 +64,7 @@ public:
     float getShortTerm() const        { return shortTerm.load(); }
     float getIntegrated() const       { return integrated.load(); }
     float getIntegratedDialogue() const { return integratedDialogue.load(); }
+    float getIntegratedDialogue1770_1() const { return integratedDialogue1.load(); }
     float getLRA() const              { return lra.load(); }
     float getMaxMomentary() const     { return maxMomentary.load(); }
     float getMaxShortTerm() const     { return maxShortTerm.load(); }
@@ -133,7 +135,7 @@ private:
     std::atomic<bool> resetRequested { false };
     std::atomic<float> overThreshold { -1.0f };
     std::atomic<float> momentary { floorLufs }, shortTerm { floorLufs }, integrated { floorLufs },
-                       integratedDialogue { floorLufs }, lra { 0.0f }, maxMomentary { floorLufs },
+                       integratedDialogue { floorLufs }, integratedDialogue1 { floorLufs }, lra { 0.0f }, maxMomentary { floorLufs },
                        maxShortTerm { floorLufs }, truePeakMax { floorLufs }, samplePeakMax { floorLufs },
                        recentTruePeak { floorLufs }, speechPercent { 0.0f };
     std::atomic<bool> speechNow { false };
