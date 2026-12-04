@@ -1,0 +1,14 @@
+{
+  "about_title": "TxSound — plugins para aprender",
+  "about_lines": [
+    "Esta suite está hecha para formación: cada control explica qué hace y por qué.",
+    "No pretende competir con los plugins comerciales de referencia ni sustituirlos.",
+    "Los presets y las propuestas del asistente son un punto de partida, no un resultado: escucha, compara y ajusta a tu criterio."
+  ],
+  "about_window_title": "Sobre estos plugins",
+  "about_using": "Estás usando {plugin}",
+  "about_version": "versión {version}",
+  "about_dont_show": "No volver a mostrar",
+  "about_close": "Cerrar",
+  "about_button_tooltip": "Sobre estos plugins"
+}
