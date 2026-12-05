@@ -33,6 +33,8 @@ struct Host
     virtual std::unique_ptr<Device> createDevice (int target) = 0;     // hilo de mensajes: copia los ajustes actuales
     virtual double sampleRate() const = 0;
     virtual int numChannels() const { return 2; }
+    /** Cambia cuando cambia cualquier ajuste del plugin (para volver a medir en vivo). 0 = no se sabe. */
+    virtual juce::uint64 stateVersion() const { return 0; }
 };
 
 struct Response

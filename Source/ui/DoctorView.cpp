@@ -119,6 +119,23 @@ DoctorView::DoctorView (doctor::Host& h) : juce::Thread ("TxSound Analizador"), 
     phaseToggle.setToggleState (true, dontSendNotification);
     phaseToggle.onClick = [this] { repaint(); };
     addAndMakeVisible (phaseToggle);
+    liveToggle.setButtonText (T ("En vivo"));
+    liveToggle.setTooltip (T ("Vuelve a medir solo al cambiar un ajuste del plugin"));
+    liveToggle.setToggleState (true, dontSendNotification);
+    addAndMakeVisible (liveToggle);
+    startTimer (250);
+}
+
+void DoctorView::timerCallback()
+{
+    if (! isShowing() || ! liveToggle.getToggleState()) return;
+    const auto v = host.stateVersion();
+    if (v != 0 && v != lastVersion)
+    {
+        lastVersion = v;
+        pending = true;   // se mantiene la medida anterior en pantalla hasta tener la nueva
+    }
+    if (pending && ! isThreadRunning()) { pending = false; measure(); }
 }
 
 DoctorView::~DoctorView()
@@ -142,7 +159,10 @@ void DoctorView::measure()
     {
         signalThreadShouldExit();
         stopThread (8000);
+        cancelPendingUpdate();
+        device.reset();
     }
+    lastVersion = host.stateVersion();
     device = host.createDevice (jmax (0, targetBox.getSelectedItemIndex()));
     if (device == nullptr) return;
     jobMode = mode;
@@ -176,7 +196,8 @@ void DoctorView::run()
 
 void DoctorView::handleAsyncUpdate()
 {
-    device.reset();   // la copia del DSP se destruye en el hilo de mensajes
+    if (! isThreadRunning())
+        device.reset();   // la copia del DSP se destruye en el hilo de mensajes
     status.setText (has[mode] ? T ("Medido: ") + measuredTarget[mode] + "  ·  " + num ((float) (jobSr / 1000.0), 1) + " kHz" : String(), dontSendNotification);
     repaint();
 }
@@ -214,6 +235,8 @@ void DoctorView::resized()
     levelLabel.setText (mode == TransferMode ? T ("NIVEL") : mode == DynamicsMode ? T ("REFERENCIA") : T ("NIVEL"), dontSendNotification);
     levelBox.setEnabled (mode != TransferMode);
     measureButton.setBounds (opt.removeFromRight (130).reduced (0, 1));
+    opt.removeFromRight (8);
+    liveToggle.setBounds (opt.removeFromRight (90));
     r.removeFromTop (10);
     textArea = r.removeFromBottom (78);
     plotArea = r.withTrimmedBottom (6);
@@ -256,8 +279,14 @@ void DoctorView::drawResponse (Graphics& g, Rectangle<float> r)
     if (phaseToggle.getToggleState())
     {
         yGrid (g, r, -180.0f, 180.0f, 90.0f, juce::String (CharPointer_UTF8 ("\xc2\xb0")), true);
+        Path ph;
+        for (size_t i = 0; i < m.freqHz.size(); ++i)
+        {
+            const Point<float> pt (xLog (r, m.freqHz[i]), yLin (r, m.phaseDeg[i], -180.0f, 180.0f));
+            if (i == 0 || std::abs (m.phaseDeg[i] - m.phaseDeg[i - 1]) > 180.0f) ph.startNewSubPath (pt); else ph.lineTo (pt);
+        }
         g.setColour (txui::warm.withAlpha (0.75f));
-        g.strokePath (linePath (m.freqHz, m.phaseDeg, [&] (float f, float v) { return Point<float> (xLog (r, f), yLin (r, v, -180.0f, 180.0f)); }), PathStrokeType (1.2f));
+        g.strokePath (ph, PathStrokeType (1.2f));
     }
     g.setColour (txui::accent);
     g.strokePath (linePath (m.freqHz, m.magDb, [&] (float f, float v) { return Point<float> (xLog (r, f), yLin (r, v, lo, hi)); }), PathStrokeType (2.2f));
@@ -378,7 +407,7 @@ String DoctorView::explanation() const
         case ResponseMode:
             return T ("Respuesta en frecuencia (cian) y fase (naranja) a la salida, medidas con un barrido exponencial de 20 Hz a 20 kHz al nivel elegido. "
                       "La distorsión del barrido queda fuera de la medida. En procesos dinámicos la curva depende del nivel: compara distintos niveles. "
-                      "La fase ya descuenta la latencia del plugin.");
+                      "La fase ya descuenta la latencia del plugin; en procesos dinámicos que actúan durante el barrido (compresor, de-esser) no es fiable: mide a un nivel por debajo de su umbral.");
         case HarmonicsMode:
             return T ("Espectro de la salida con una senoidal pura: todo lo que aparece además del tono es lo que añade el proceso. "
                       "H2, H4… (pares) suenan cálidos, como una válvula; H3, H5… (impares), más ásperos, como un transistor o un recorte. "
@@ -389,7 +418,7 @@ String DoctorView::explanation() const
         default:
             return T ("Salto de nivel: 0,6 s a la referencia −12 dB, 1 s a la referencia +8 dB y vuelta. Gris: entrada; cian: salida. "
                       "En un compresor se ve el ataque (cuánto tarda en reducir tras el salto) y el release (cuánto tarda en recuperar). "
-                      "Ataque y release medidos al 90 % del cambio de ganancia.");
+                      "Se miden hasta el 90 % del cambio de ganancia (como en los analizadores de plugins): salen más largos que los tiempos del mando, que suelen ser constantes de tiempo.");
     }
 }
 

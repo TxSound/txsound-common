@@ -17,7 +17,8 @@ namespace tx
 */
 class DoctorView : public juce::Component,
                    private juce::Thread,
-                   private juce::AsyncUpdater
+                   private juce::AsyncUpdater,
+                   private juce::Timer
 {
 public:
     explicit DoctorView (doctor::Host& host);
@@ -35,6 +36,7 @@ public:
 private:
     void run() override;
     void handleAsyncUpdate() override;
+    void timerCallback() override;
     void drawResponse (juce::Graphics&, juce::Rectangle<float>);
     void drawHarmonics (juce::Graphics&, juce::Rectangle<float>);
     void drawTransfer (juce::Graphics&, juce::Rectangle<float>);
@@ -46,7 +48,9 @@ private:
     juce::ComboBox targetBox, levelBox, freqBox;
     juce::Label levelLabel, freqLabel, targetLabel;
     juce::TextButton modeButtons[4], measureButton;
-    juce::ToggleButton phaseToggle;
+    juce::ToggleButton phaseToggle, liveToggle;
+    juce::uint64 lastVersion = 0;
+    bool pending = false;
     int mode = ResponseMode;
 
     // Trabajo en curso
