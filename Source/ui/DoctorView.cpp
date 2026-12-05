@@ -231,12 +231,11 @@ void DoctorView::resized()
         freqBox.setBounds (opt.removeFromLeft (90).reduced (0, 2));
     }
     else
-        phaseToggle.setBounds (opt.removeFromLeft (80));
-    levelLabel.setText (mode == TransferMode ? T ("NIVEL") : mode == DynamicsMode ? T ("REFERENCIA") : T ("NIVEL"), dontSendNotification);
+        phaseToggle.setBounds (opt.removeFromLeft (90));
     levelBox.setEnabled (mode != TransferMode);
     measureButton.setBounds (opt.removeFromRight (130).reduced (0, 1));
     opt.removeFromRight (8);
-    liveToggle.setBounds (opt.removeFromRight (90));
+    liveToggle.setBounds (opt.removeFromRight (110));
     r.removeFromTop (10);
     textArea = r.removeFromBottom (78);
     plotArea = r.withTrimmedBottom (6);
