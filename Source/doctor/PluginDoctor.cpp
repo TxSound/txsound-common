@@ -96,6 +96,7 @@ void fft (std::vector<cd>& x, bool inverse)
 // (que el barrido exponencial deja antes del impulso principal) no contamina la medida.
 Response measureResponse (Device& d, double sr, int channels, float levelDb, const ExitFn& exit)
 {
+    d.prepare (sr, channels);   // antes de leer la latencia: depende de la frecuencia de muestreo
     Response r;
     r.levelDb = levelDb;
     const double f1 = 10.0, f2 = std::min (22000.0, 0.48 * sr), T = 1.5;
@@ -116,7 +117,6 @@ Response measureResponse (Device& d, double sr, int channels, float levelDb, con
         if (i > ns - fade) v *= 0.5 - 0.5 * std::cos (kPi * (ns - i) / fade);
         for (int c = 0; c < channels; ++c) in.setSample (c, i, (float) v);
     }
-    d.prepare (sr, channels);
     const auto out = run (d, in, exit);
     if (exit && exit()) return r;
 
@@ -172,6 +172,7 @@ Response measureResponse (Device& d, double sr, int channels, float levelDb, con
 // ---------------------------------------------------------------------------
 Harmonics measureHarmonics (Device& d, double sr, int channels, float freqHz, float levelDb, const ExitFn& exit)
 {
+    d.prepare (sr, channels);   // antes de leer la latencia: depende de la frecuencia de muestreo
     Harmonics hr;
     hr.freqHz = freqHz;
     hr.levelDb = levelDb;
@@ -179,7 +180,6 @@ Harmonics measureHarmonics (Device& d, double sr, int channels, float freqHz, fl
     const int lat = std::max (0, d.latencySamples());
     const int total = (int) (0.5 * sr) + N + lat;
     const double amp = dbToGain (levelDb);
-    d.prepare (sr, channels);
     const auto out = run (d, sine (sr, channels, total, freqHz, amp), exit);
     if (exit && exit()) return hr;
 
@@ -233,6 +233,7 @@ Harmonics measureHarmonics (Device& d, double sr, int channels, float freqHz, fl
 // Curva de transferencia: senoidal continua que sube de -60 a +6 dBFS en pasos de 2 dB (250 ms cada uno)
 Transfer measureTransfer (Device& d, double sr, int channels, float freqHz, const ExitFn& exit)
 {
+    d.prepare (sr, channels);   // antes de leer la latencia: depende de la frecuencia de muestreo
     Transfer t;
     t.freqHz = freqHz;
     const int step = (int) (0.25 * sr), meas = (int) (0.1 * sr), lat = std::max (0, d.latencySamples());
@@ -252,7 +253,6 @@ Transfer measureTransfer (Device& d, double sr, int channels, float freqHz, cons
             for (int c = 0; c < channels; ++c) in.setSample (c, (int) s * step + i, v);
         }
     }
-    d.prepare (sr, channels);
     const auto out = run (d, in, exit);
     if (exit && exit()) return t;
     for (size_t s = 0; s < levels.size(); ++s)
@@ -274,6 +274,7 @@ Transfer measureTransfer (Device& d, double sr, int channels, float freqHz, cons
 // Respuesta dinamica: 0,6 s a nivel bajo, 1 s a nivel alto, 1,2 s a nivel bajo
 Dynamics measureDynamics (Device& d, double sr, int channels, float freqHz, float lowDb, float highDb, const ExitFn& exit)
 {
+    d.prepare (sr, channels);   // antes de leer la latencia: depende de la frecuencia de muestreo
     Dynamics r;
     r.lowDb = lowDb;
     r.highDb = highDb;
@@ -288,7 +289,6 @@ Dynamics measureDynamics (Device& d, double sr, int channels, float freqHz, floa
         const float v = (float) (a * std::sin (2.0 * kPi * freqHz * i / sr));
         for (int c = 0; c < channels; ++c) in.setSample (c, i, v);
     }
-    d.prepare (sr, channels);
     const auto out = run (d, in, exit);
     if (exit && exit()) return r;
 
