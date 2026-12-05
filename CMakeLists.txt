@@ -13,6 +13,7 @@ target_include_directories(txsound_common INTERFACE ${CMAKE_CURRENT_LIST_DIR}/So
 set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/Loudness.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/doctor/PluginDoctor.cpp
     CACHE INTERNAL "Fuentes comunes sin interfaz (tambien para pruebas)")
 
 set(TXCOMMON_UI_SOURCES
@@ -21,6 +22,7 @@ set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/SpectrumAnalyser.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/HelpLibrary.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/LicenceWindow.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ui/DoctorView.cpp
     CACHE INTERNAL "Fuentes comunes de interfaz")
 
 target_sources(txsound_common INTERFACE ${TXCOMMON_DSP_SOURCES} ${TXCOMMON_UI_SOURCES})
