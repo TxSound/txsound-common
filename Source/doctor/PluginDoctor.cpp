@@ -101,7 +101,7 @@ Response measureResponse (Device& d, double sr, int channels, float levelDb, con
     r.levelDb = levelDb;
     const double f1 = 10.0, f2 = std::min (22000.0, 0.48 * sr), T = 1.5;
     const int ns = (int) (T * sr), lat = std::max (0, d.latencySamples());
-    const int tail = (int) (0.6 * sr);
+    const int tail = (int) (1.2 * sr);
     const int total = ns + tail + lat;
     const double amp = dbToGain (levelDb);
     const double L = T / std::log (f2 / f1);
@@ -132,8 +132,9 @@ Response measureResponse (Device& d, double sr, int channels, float levelDb, con
         Y[k] = Y[k] * std::conj (X[k]) / (std::norm (X[k]) + eps);
     fft (Y, true);   // respuesta al impulso
 
-    // Ventana: 5 ms antes de la latencia y 400 ms despues (con caidas suaves)
-    const int pre = (int) (0.005 * sr), post = (int) (0.4 * sr);
+    // Ventana: 5 ms antes de la latencia y 1 s despues (con caidas suaves): cabe la cola de
+    // realces de graves con polos muy bajos y la de reverbs cortas
+    const int pre = (int) (0.005 * sr), post = (int) (1.0 * sr);
     const int M = nextPow2 (pre + post);
     std::vector<cd> h ((size_t) M);
     for (int i = 0; i < pre + post; ++i)
