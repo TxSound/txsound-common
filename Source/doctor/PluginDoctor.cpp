@@ -16,12 +16,22 @@ namespace
     float toDb (double g) { return (float) (20.0 * std::log10 (std::max (g, 1e-12))); }
 
     // Pasa la senal por el dispositivo (desde cero) en bloques de 256
-    juce::AudioBuffer<float> run (Device& d, const juce::AudioBuffer<float>& in, const ExitFn& exit)
+    juce::AudioBuffer<float> run (Device& d, const juce::AudioBuffer<float>& in, const ExitFn& exit, double sr)
     {
         juce::AudioBuffer<float> buf (in);
         d.reset();
         const int n = buf.getNumSamples(), ch = buf.getNumChannels();
         float* ptrs[8] {};
+        // Medio segundo de silencio antes de la señal: los suavizados de ganancia y de bypass de
+        // una copia recien creada terminan sus rampas y no deforman el principio de la medida
+        {
+            juce::AudioBuffer<float> silence (ch, 256);
+            for (int s = 0; s < (int) (0.5 * sr); s += 256)
+            {
+                silence.clear();
+                d.process (silence);
+            }
+        }
         for (int s = 0; s < n; s += 256)
         {
             if (exit && (s & 0xffff) == 0 && exit()) break;
@@ -117,7 +127,7 @@ Response measureResponse (Device& d, double sr, int channels, float levelDb, con
         if (i > ns - fade) v *= 0.5 - 0.5 * std::cos (kPi * (ns - i) / fade);
         for (int c = 0; c < channels; ++c) in.setSample (c, i, (float) v);
     }
-    const auto out = run (d, in, exit);
+    const auto out = run (d, in, exit, sr);
     if (exit && exit()) return r;
 
     const int N = nextPow2 (total);
@@ -181,7 +191,7 @@ Harmonics measureHarmonics (Device& d, double sr, int channels, float freqHz, fl
     const int lat = std::max (0, d.latencySamples());
     const int total = (int) (0.5 * sr) + N + lat;
     const double amp = dbToGain (levelDb);
-    const auto out = run (d, sine (sr, channels, total, freqHz, amp), exit);
+    const auto out = run (d, sine (sr, channels, total, freqHz, amp), exit, sr);
     if (exit && exit()) return hr;
 
     // Ventana Blackman-Harris de 4 terminos (lobulos laterales a -92 dB)
@@ -254,7 +264,7 @@ Transfer measureTransfer (Device& d, double sr, int channels, float freqHz, cons
             for (int c = 0; c < channels; ++c) in.setSample (c, (int) s * step + i, v);
         }
     }
-    const auto out = run (d, in, exit);
+    const auto out = run (d, in, exit, sr);
     if (exit && exit()) return t;
     for (size_t s = 0; s < levels.size(); ++s)
     {
@@ -290,7 +300,7 @@ Dynamics measureDynamics (Device& d, double sr, int channels, float freqHz, floa
         const float v = (float) (a * std::sin (2.0 * kPi * freqHz * i / sr));
         for (int c = 0; c < channels; ++c) in.setSample (c, i, v);
     }
-    const auto out = run (d, in, exit);
+    const auto out = run (d, in, exit, sr);
     if (exit && exit()) return r;
 
     // Envolventes en ventanas de 2 ms (nivel de pico equivalente de la senoidal = RMS + 3 dB)
