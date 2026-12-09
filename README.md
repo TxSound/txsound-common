@@ -10,6 +10,7 @@ Piezas compartidas por los plugins de TxSound (Channel Strip, Trigger, FX, Pitch
 | `ThirdParty/kit_licencias` | **Kit unificado de licencias TxSound** (el mismo de TxSound Connect), copiado sin modificar: ID del equipo (3 huellas: MachineGuid, UUID SMBIOS, serie del volumen; vale con 2 de 3), verificación Ed25519, almacén común `%APPDATA%\TxSound\licencia.txt`. Ver su `INTEGRACION.md` |
 
 Las licencias se emiten con el generador **TxSound Licencias**. La antigua herramienta TxLicencias (RSA, `.txlic`) está retirada.
+Única diferencia con el kit original: en `installLicense` la variable local `out` se llama `store` (repetía el nombre del parámetro y MSVC no compila; mismo comportamiento).
 No se modifica el cálculo del ID ni se recorta: «Copiar ID» copia siempre `tx::machineId()` completo.
 
 ## Uso en un plugin

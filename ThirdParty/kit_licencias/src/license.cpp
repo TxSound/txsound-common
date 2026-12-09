@@ -523,12 +523,12 @@ bool installLicense (const std::string& txt, LicenseInfo& out, std::string& erro
 		if (verifyLicenseText (l).licensed ())
 			t = l;
 	// shared store: keep the licences of other TxSound plugins, newest first
-	std::string out = t + "\n";
+	std::string store = t + "\n";
 	int kept = 0;
 	for (auto& l : licenceLines (readFile (userDir () + SEP LIT ("licencia.txt"))))
 		if (l != t && kept++ < 30)
-			out += l + "\n";
-	if (!writeFile (userDir (), LIT ("licencia.txt"), out))
+			store += l + "\n";
+	if (!writeFile (userDir (), LIT ("licencia.txt"), store))
 	{
 		error = "No se pudo guardar la licencia";
 		return false;
