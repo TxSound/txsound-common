@@ -8,11 +8,29 @@
 # HelpLibrary lee BinaryData::es_json: cada plugin incrusta su propio Resources/help/es.json.
 
 add_library(txsound_common INTERFACE)
-target_include_directories(txsound_common INTERFACE ${CMAKE_CURRENT_LIST_DIR}/Source)
+# Carpetas de cabeceras (tambien para las pruebas sin interfaz de cada plugin)
+set(TXCOMMON_INCLUDE_DIRS
+    ${CMAKE_CURRENT_LIST_DIR}/Source
+    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty
+    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher
+    CACHE INTERNAL "Cabeceras de txsound-common")
+target_include_directories(txsound_common INTERFACE ${TXCOMMON_INCLUDE_DIRS})
+
+# Licencias: kit unificado de TxSound (ThirdParty/kit_licencias, copiado SIN MODIFICAR; ver su
+# INTEGRACION.md). Monocypher es C: el plugin debe declarar project(... LANGUAGES C CXX).
+set(TXCOMMON_LICENCE_KIT_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/src/license.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher/monocypher.c
+    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher/monocypher-ed25519.c
+    CACHE INTERNAL "Kit de licencias TxSound")
+if(WIN32)
+    target_link_libraries(txsound_common INTERFACE advapi32 shell32)
+endif()
 
 set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/Loudness.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp
+    ${TXCOMMON_LICENCE_KIT_SOURCES}
     ${CMAKE_CURRENT_LIST_DIR}/Source/doctor/PluginDoctor.cpp
     CACHE INTERNAL "Fuentes comunes sin interfaz (tambien para pruebas)")
 
@@ -27,16 +45,5 @@ set(TXCOMMON_UI_SOURCES
 
 target_sources(txsound_common INTERFACE ${TXCOMMON_DSP_SOURCES} ${TXCOMMON_UI_SOURCES})
 
-# Herramienta de licencias (consola): genera claves y firma licencias de toda la suite
-option(TXCOMMON_BUILD_LICENSE_TOOL "Compilar TxLicencias" OFF)
-if(TXCOMMON_BUILD_LICENSE_TOOL)
-    juce_add_console_app(TxLicencias PRODUCT_NAME "TxLicencias")
-    target_sources(TxLicencias PRIVATE
-        ${CMAKE_CURRENT_LIST_DIR}/Tools/LicenseTool.cpp
-        ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp)
-    target_include_directories(TxLicencias PRIVATE ${CMAKE_CURRENT_LIST_DIR}/Source)
-    target_compile_definitions(TxLicencias PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-    target_link_libraries(TxLicencias
-        PRIVATE juce::juce_core juce::juce_cryptography
-        PUBLIC juce::juce_recommended_config_flags)
-endif()
+# La antigua herramienta TxLicencias (RSA, .txlic) queda retirada: las licencias se emiten
+# con el generador "TxSound Licencias" (kit unificado).

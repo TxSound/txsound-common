@@ -6,10 +6,11 @@ Piezas compartidas por los plugins de TxSound (Channel Strip, Trigger, FX, Pitch
 | --- | --- |
 | `Source/ui` | Aspecto TxSound (`TXLookAndFeel`), VU de aguja, analizador por tercios, ayuda contextual (`HelpLibrary`), ventana de licencia |
 | `Source/dsp` | Biquad, medidor de sonoridad (LUFS), FIFO del analizador, ruido del modo demo |
-| `Source/licensing` | Licencias sin servidor (RSA-2048, hasta 2 equipos, campo producto) y la clave **pública** |
-| `Tools` | `TxLicencias`: genera claves, firma y comprueba licencias |
+| `Source/licensing` | `tx::lic::Manager`: capa fina sobre el kit unificado de licencias |
+| `ThirdParty/kit_licencias` | **Kit unificado de licencias TxSound** (el mismo de TxSound Connect), copiado sin modificar: ID del equipo (3 huellas: MachineGuid, UUID SMBIOS, serie del volumen; vale con 2 de 3), verificación Ed25519, almacén común `%APPDATA%\TxSound\licencia.txt`. Ver su `INTEGRACION.md` |
 
-La clave privada nunca entra en este repositorio.
+Las licencias se emiten con el generador **TxSound Licencias**. La antigua herramienta TxLicencias (RSA, `.txlic`) está retirada.
+No se modifica el cálculo del ID ni se recorta: «Copiar ID» copia siempre `tx::machineId()` completo.
 
 ## Uso en un plugin
 
@@ -24,11 +25,14 @@ add_subdirectory(common)
 target_link_libraries(MiPlugin PRIVATE txsound_common ...)
 ```
 
-Cada plugin define su licencia:
+El proyecto del plugin debe declarar `project(... LANGUAGES C CXX)` (Monocypher es C).
+
+Cada plugin define su licencia con su **código de producto del kit** (minúsculas: `connect`, `strip`, `midi`…;
+los códigos nuevos se apuntan en el LEEME del generador):
 
 ```cpp
-struct TriggerLicence : tx::lic::Manager { TriggerLicence() : Manager ("trigger", "Trigger") {} };
-juce::SharedResourcePointer<TriggerLicence> licence;
+struct StripLicence : tx::lic::Manager { StripLicence() : Manager ("strip") {} };
+juce::SharedResourcePointer<StripLicence> licence;   // el audio solo lee licence->isLicensed()
 ```
 
 Y debe incrustar `Resources/help/es.json` con `juce_add_binary_data` (lo lee `HelpLibrary`).

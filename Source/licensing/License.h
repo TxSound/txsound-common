@@ -1,76 +1,55 @@
 #pragma once
 
-#include <juce_core/juce_core.h>
-#include <juce_cryptography/juce_cryptography.h>
+#include <atomic>
+#include <juce_events/juce_events.h>
+#include "kit_licencias/src/license.h"   // ThirdParty/kit_licencias (kit unificado, sin modificar)
 
 namespace tx::lic
 {
 
 /**
-    Licencias TxSound (sin servidor).
+    Licencias TxSound: capa fina sobre el kit unificado de licencias
+    (ThirdParty/kit_licencias, ver su INTEGRACION.md). El kit es el UNICO sistema de la suite:
+    el ID del equipo, la verificacion (Ed25519, 2 de 3 huellas) y el almacen comun
+    %APPDATA%\TxSound\licencia.txt salen siempre de el, sin recalcular ni recortar nada aqui.
 
-    - Cada equipo tiene un codigo (16 caracteres, derivado del identificador unico de Windows).
-    - El archivo de licencia (.txlic) es texto con los datos y una firma RSA-2048 sobre su SHA-256.
-      Solo la clave privada de TxSound puede firmar; el plugin lleva la clave publica y verifica.
-    - Una licencia admite hasta 2 codigos de equipo.
-    - El mismo esquema sirve para todos los productos TxSound (campo 'producto').
+    Cada plugin define su clase con el codigo de producto del kit y la usa con SharedResourcePointer:
+
+        struct StripLicence : tx::lic::Manager { StripLicence() : Manager ("strip") {} };
+
+    checkLicense() hace E/S de disco: se llama al crear el gestor y cada 30 min desde el hilo de
+    mensajes; el procesado de audio solo lee isLicensed() (atomico).
 */
-constexpr const char* header = "TXSOUND-LICENCIA-1";
-constexpr int maxMachines = 2;
-
-struct Info
-{
-    bool valid = false;
-    juce::String error;
-    juce::String product, name, email, type, issued;
-    juce::StringArray machines;
-};
-
-/** Codigo de este equipo, p. ej. "K7QF-2M9X-ADW3-R8TZ". */
-juce::String machineCode();
-
-/** Texto que se firma (todas las lineas salvo la firma). */
-juce::String canonicalBody (const Info& info);
-
-/** Crea el archivo de licencia firmado (lo usa la herramienta de licencias). */
-juce::String sign (const Info& info, const juce::RSAKey& privateKey);
-
-/** Lee y verifica un archivo de licencia para un producto y un codigo de equipo. */
-Info verify (const juce::String& text, const juce::String& publicKey, const juce::String& product, const juce::String& thisMachine);
-
-/** Genera un par de claves (texto). */
-void generateKeys (juce::String& publicKey, juce::String& privateKey);
-
-/**
-    Estado de la licencia de un producto en este equipo. Se comparte entre todas las instancias:
-    cada plugin define su clase con el producto y la carpeta y la usa con SharedResourcePointer,
-
-        struct TriggerLicence : tx::lic::Manager { TriggerLicence() : Manager ("trigger", "Trigger") {} };
-
-    Archivo: %APPDATA%\TxSound\<carpeta>\licencia.txlic
-*/
-class Manager
+class Manager : private juce::Timer
 {
 public:
-    Manager (const char* productId, const char* folderName);
-    virtual ~Manager() = default;
+    explicit Manager (const char* productCode);
+    ~Manager() override;
 
-    bool isLicensed() const          { return ! enforcing || info.valid; }
-    bool isEnforcing() const         { return enforcing; }   // false si el binario no lleva clave publica
-    const Info& getInfo() const      { return info; }
-    juce::String getMachineCode() const { return code; }
+    bool isLicensed() const                  { return licensed.load(); }
+    bool isEnforcing() const                 { return true; }
+    const tx::LicenseInfo& getInfo() const   { return info; }   // solo desde el hilo de mensajes
 
-    /** Instala una licencia (texto del .txlic). Devuelve el resultado de la verificacion. */
-    Info install (const juce::String& text);
+    /** ID completo del equipo tal como lo da el kit (35 caracteres, 6 grupos). Copiar ID copia esto. */
+    juce::String getMachineCode() const      { return code; }
 
-    juce::File licenceFile() const;
+    /** Verifica e instala una licencia (texto TXS1....). Devuelve false y rellena 'error' si no vale. */
+    bool install (const juce::String& text, juce::String& error);
+
+    /** Vuelve a leer el almacen de licencias. */
+    void refresh();
+
+    /** Linea de estado corta del kit (UTF-8 ya convertido). */
+    juce::String summary() const;
+
     const juce::String& getProductId() const { return productId; }
 
 private:
-    juce::String productId, folder;
-    juce::String code;
-    Info info;
-    bool enforcing = false;
+    void timerCallback() override { refresh(); }
+
+    juce::String productId, code;
+    tx::LicenseInfo info;
+    std::atomic<bool> licensed { false };
 };
 
 } // namespace tx::lic

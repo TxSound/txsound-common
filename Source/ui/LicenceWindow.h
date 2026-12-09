@@ -6,8 +6,8 @@
 namespace tx
 {
 /**
-    Ventana de licencia comun a todos los plugins TxSound: codigo del equipo, estado
-    y carga del archivo .txlic. 'onChanged' se llama al instalar una licencia.
+    Ventana de licencia comun a todos los plugins TxSound (kit unificado): ID completo del equipo,
+    Copiar ID, Pegar licencia y estado. 'onChanged' se llama al instalar una licencia.
 */
 void showLicenceWindow (juce::Component& around, juce::LookAndFeel& lnf, lic::Manager& manager,
                         const juce::String& productName, std::function<void()> onChanged);
