@@ -1,0 +1,43 @@
+name: Compilar TxSound Licencias (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Tools/LicenciasGui/**'
+      - 'Source/licensing/**'
+      - '.github/workflows/build-licencias.yml'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache de JUCE
+        uses: actions/cache@v4
+        with:
+          path: build-lic/_deps
+          key: juce-8.0.10-lic-${{ runner.os }}
+
+      - name: Configurar
+        run: cmake -S Tools/LicenciasGui -B build-lic -A x64
+
+      - name: Compilar
+        run: cmake --build build-lic --config Release --parallel
+
+      - name: Prueba de emision de licencias
+        shell: pwsh
+        run: |
+          $exe = "build-lic\TxSoundLicencias_artefacts\Release\TxSound Licencias.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--autotest" -Wait -PassThru
+          Write-Host "Codigo de salida: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Publicar la app
+        uses: actions/upload-artifact@v4
+        with:
+          name: TxSound-Licencias-Windows
+          path: build-lic/TxSoundLicencias_artefacts/Release/TxSound Licencias.exe
+          retention-days: 90

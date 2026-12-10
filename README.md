@@ -51,3 +51,14 @@ Integración en un plugin:
 3. En el editor: `tx::DoctorView doctorView { host };` y mostrarla (botón «Analizador»). Al mostrarla, `doctorView.measure()`.
 
 Ejemplo completo: `Source/ui/StripDoctor.h` del Channel Strip (cadena completa o un módulo solo, sobre la copia sin interfaz `OfflineStrip`).
+
+## TxSound Licencias (app gráfica)
+
+`Tools/LicenciasGui`: una única app para emitir las licencias de **todos** los productos de la suite
+(formato común: ID de equipo de 16 caracteres en 4 grupos, firma RSA-2048, `.txlic`).
+Pega el ID del equipo (botón «Copiar ID» de la ventana Licencia del plugin), elige producto, nombre y tipo
+y pulsa «Crear licencia». Comprueba la clave privada contra la clave pública que llevan los plugins,
+verifica cada licencia antes de guardarla y anota un registro (`licencias-emitidas.csv`) en la carpeta de salida.
+Opción «Todos los productos» = un archivo por producto. `--autotest` ejecuta la prueba sin interfaz.
+Compilación: workflow `build-licencias.yml` (artefacto `TxSound-Licencias-Windows`).
+La herramienta de consola `TxLicencias` sigue disponible para claves (`claves`) y automatización.

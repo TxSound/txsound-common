@@ -1,5 +1,6 @@
 #include "License.h"
 #include "PublicKey.h"
+#include "ui/Text.h"
 
 namespace tx::lic
 {
@@ -75,18 +76,18 @@ Info verify (const juce::String& text, const juce::String& publicKey, const juce
         else if (key == "equipos")  { r.machines.addTokens (val, ",", ""); r.machines.trim(); r.machines.removeEmptyStrings(); }
         else if (key == "firma")    sig = val;
     }
-    if (sig.isEmpty()) { r.error = "La licencia no está firmada."; return r; }
+    if (sig.isEmpty()) { r.error = tx::T ("La licencia no está firmada."); return r; }
 
     juce::RSAKey pub (publicKey);
-    if (! pub.isValid()) { r.error = "Clave pública no válida."; return r; }
+    if (! pub.isValid()) { r.error = tx::T ("Clave pública no válida."); return r; }
     juce::BigInteger v;
     v.parseString (sig, 16);
     pub.applyToValue (v);
-    if (v != hashOf (canonicalBody (r))) { r.error = "Firma incorrecta: el archivo se ha modificado o no es de TxSound."; return r; }
+    if (v != hashOf (canonicalBody (r))) { r.error = tx::T ("Firma incorrecta: el archivo se ha modificado o no es de TxSound."); return r; }
 
     if (r.product != product) { r.error = "Esta licencia es de otro producto (" + r.product + ")."; return r; }
-    if (r.machines.size() > maxMachines) { r.error = "Licencia no válida (demasiados equipos)."; return r; }
-    if (! r.machines.contains (thisMachine)) { r.error = "Esta licencia no es para este equipo (código " + thisMachine + ")."; return r; }
+    if (r.machines.size() > maxMachines) { r.error = tx::T ("Licencia no válida (demasiados equipos)."); return r; }
+    if (! r.machines.contains (thisMachine)) { r.error = tx::T ("Esta licencia no es para este equipo (código ") + thisMachine + ")"; return r; }
 
     r.valid = true;
     return r;
