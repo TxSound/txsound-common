@@ -67,7 +67,7 @@ void LicenceFooter::refresh()
     {
         t << lic.summary();
         if (nearExpiry)
-            t << "  \xE2\x80\x94  " << T ("caduca en ") << i.daysLeft << (i.daysLeft == 1 ? T (" d\xC3\xADa") : T (" d\xC3\xADas"));
+            t << "  \xE2\x80\x94  " << T ("caduca en ") << i.daysLeft << (i.daysLeft == 1 ? T (" d\xC3\xAD" "a") : T (" d\xC3\xAD" "as"));
     }
     else
     {
