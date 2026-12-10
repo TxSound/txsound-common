@@ -21,7 +21,7 @@
 
 #include "TxIssuer.h"
 #include "TxLicence.h"
-#include "PublicKey.h"
+#include "TxPublicKey.h"
 
 using namespace juce;
 
@@ -690,7 +690,7 @@ private:
         say (T ("Clave pública"),
              T ("Los plugins todavía no llevan ninguna clave incrustada.\n\n"
                 "Clave PÚBLICA de este archivo (ya copiada al portapapeles; no es secreta):\n\n")
-             + hex + T ("\n\nPásasela a Claude para integrarla en Licencias/PublicKey.h. "
+             + hex + T ("\n\nPásasela a Claude para integrarla en Licencias/TxPublicKey.h. "
                         "Hasta entonces el indicador mostrará «Clave sin integrar»."));
     }
 

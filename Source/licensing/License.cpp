@@ -1,5 +1,5 @@
 #include "License.h"
-#include "PublicKey.h"
+#include "TxPublicKey.h"
 
 namespace tx::lic
 {

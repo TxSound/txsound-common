@@ -13,7 +13,7 @@
 #     cmake -S common -B build-common -DTXCOMMON_BUILD_TESTS=ON && cmake --build build-common && ctest --test-dir build-common
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     cmake_minimum_required(VERSION 3.22)
-    project(txsound_common LANGUAGES CXX)
+    project(txsound_common LANGUAGES C CXX)
     set(CMAKE_CXX_STANDARD 17)
 endif()
 
