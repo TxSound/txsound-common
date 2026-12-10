@@ -6,24 +6,18 @@
 namespace tx
 {
 /**
-    Pie de ventana con el estado de la licencia, igual en todos los plugins TxSound (como TxSound
-    Connect, INTEGRACION.md del kit de licencias, paso 4): texto de estado
-    (tx::licenseSummary / "MODO DEMO", con aviso de caducidad a 15 dias), boton Copiar ID (el ID
-    completo del equipo, sin recortar) y boton Pegar licencia. Se añade al fondo del editor de
-    cada plugin -- no es una ventana aparte que haya que abrir.
+    Pie de ventana con el estado de la licencia, igual en todos los plugins TxSound:
+    estado (titular y caducidad, aviso a 30 dias, o MODO DEMO con el estado de la demo),
+    "Copiar ID", "Pegar licencia" y "Archivo..." (.txlic). Se coloca al fondo del editor.
 */
-class LicenceFooter : public juce::Component, private juce::Timer
+class LicenceFooter : public juce::Component, private juce::Timer, private juce::ChangeListener
 {
 public:
     explicit LicenceFooter (lic::Manager& manager, std::function<void()> onChanged = nullptr);
     ~LicenceFooter() override;
 
-    /**
-        Texto adicional de la politica de demo de este plugin (cuenta atras de la gracia de
-        5 minutos, o aviso de que ya esta degradado), que cada plugin rellena con su propio
-        tx::DemoGate. Se llama desde el hilo de mensajes una vez por segundo. Vacio = nada.
-    */
-    void setDemoStatusText (std::function<juce::String()> fn) { demoStatusText = std::move (fn); }
+    /** Texto de la demo de este plugin (p. ej. [this] { return proc.demoGate.statusText(); }). */
+    void setDemoStatusText (std::function<juce::String()> fn) { demoStatusText = std::move (fn); refresh(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -31,13 +25,20 @@ public:
     static constexpr int preferredHeight = 30;
 
 private:
-    void timerCallback() override { refresh(); }
+    void timerCallback() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); if (onChanged) onChanged(); }
     void refresh();
+    void showMessage (const juce::String& text, bool error);
+    void install (const juce::String& text);
 
     lic::Manager& lic;
     std::function<void()> onChanged;
     std::function<juce::String()> demoStatusText;
     juce::Label status;
-    juce::TextButton copy, paste;
+    juce::TextButton copy, paste, file;
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::String message;
+    bool messageIsError = false;
+    juce::uint32 messageUntil = 0;
 };
 } // namespace tx

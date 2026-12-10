@@ -1,0 +1,81 @@
+name: TxSound Licencias (app + pruebas)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ licencias-v2 ]
+    paths:
+      - 'Licencias/**'
+      - 'Source/licensing/**'
+      - 'Source/ui/Licence*'
+      - 'Source/dsp/DemoGate.h'
+      - '.github/workflows/licencias.yml'
+
+jobs:
+  linux:
+    name: Pruebas del nucleo (Linux, ASan/UBSan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar
+        run: |
+          cmake -S Licencias -B build -DTXLIC_APP=OFF -DCMAKE_BUILD_TYPE=Debug \
+                -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+                -DCMAKE_C_FLAGS="-fsanitize=address,undefined"
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+
+  windows:
+    name: App y pruebas (Windows, MSVC /MT)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache de JUCE
+        uses: actions/cache@v4
+        with:
+          path: build-lic/_deps
+          key: juce-8.0.10-lic2-${{ runner.os }}
+
+      - name: Configurar
+        run: cmake -S Licencias -B build-lic -A x64
+
+      - name: Compilar
+        run: cmake --build build-lic --config Release --parallel
+
+      - name: Pruebas de extremo a extremo (nucleo y lado plugin)
+        run: ctest --test-dir build-lic -C Release --output-on-failure
+
+      - name: Autotest de la app
+        shell: pwsh
+        run: |
+          $exe = "build-lic\TxSoundLicencias_artefacts\Release\TxSound Licencias.exe"
+          $env:TXLICENCIAS_DATA = "$PWD\datos-autotest"
+          New-Item -ItemType Directory -Force $env:TXLICENCIAS_DATA | Out-Null
+          $p = Start-Process -FilePath $exe -ArgumentList "--autotest" -Wait -PassThru
+          Get-Content txlicencias-autotest.log
+          Write-Host "Codigo de salida: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $p = Start-Process -FilePath $exe -ArgumentList "--snapshot captura.png" -Wait -PassThru
+          if (-not (Test-Path captura.png)) { Write-Host "Sin captura"; exit 1 }
+
+      - name: Sin dependencias del runtime de Visual C++
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          $deps = & $dumpbin.FullName /dependents "build-lic\TxSoundLicencias_artefacts\Release\TxSound Licencias.exe"
+          $deps
+          if ($deps -match 'VCRUNTIME|MSVCP|api-ms-win-crt') { Write-Host "ERROR: depende del runtime de VC"; exit 1 }
+
+      - name: Publicar la app
+        uses: actions/upload-artifact@v4
+        with:
+          name: TxSound-Licencias-v2-Windows
+          path: |
+            build-lic/TxSoundLicencias_artefacts/Release/TxSound Licencias.exe
+            captura.png
+            txlicencias-autotest.log
+          retention-days: 90

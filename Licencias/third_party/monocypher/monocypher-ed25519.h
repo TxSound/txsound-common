@@ -1,4 +1,4 @@
-// Monocypher version __git__
+// Monocypher version 4.0.2 (git 0d85f98)
 //
 // This file is dual-licensed.  Choose whichever licence you want from
 // the two licences listed below.
@@ -133,9 +133,7 @@ int crypto_ed25519_ph_check(const uint8_t signature   [64],
                             const uint8_t public_key  [32],
                             const uint8_t message_hash[64]);
 
-#ifdef MONOCYPHER_CPP_NAMESPACE
-}
-#elif defined(__cplusplus)
+#ifdef __cplusplus
 }
 #endif
 

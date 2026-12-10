@@ -1,4 +1,4 @@
-// Monocypher version __git__
+// Monocypher version 4.0.2 (git 0d85f98)
 //
 // This file is dual-licensed.  Choose whichever licence you want from
 // the two licences listed below.
@@ -79,7 +79,7 @@ typedef uint64_t u64;
 
 static const u8 zero[128] = {0};
 
-// Return the smallest positive integer y such that
+// returns the smallest positive integer y such that
 // (x + y) % pow_2  == 0
 // Basically, y is the "gap" missing to align x.
 // Only works when pow_2 is a power of 2.
@@ -113,16 +113,16 @@ static u64 load64_le(const u8 s[8])
 
 static void store32_le(u8 out[4], u32 in)
 {
-	out[0] = (u8)(in      );
-	out[1] = (u8)(in >>  8);
-	out[2] = (u8)(in >> 16);
-	out[3] = (u8)(in >> 24);
+	out[0] =  in        & 0xff;
+	out[1] = (in >>  8) & 0xff;
+	out[2] = (in >> 16) & 0xff;
+	out[3] = (in >> 24) & 0xff;
 }
 
 static void store64_le(u8 out[8], u64 in)
 {
-	store32_le(out    , (u32)(in      ));
-	store32_le(out + 4, (u32)(in >> 32));
+	store32_le(out    , (u32)in );
+	store32_le(out + 4, in >> 32);
 }
 
 static void load32_le_buf (u32 *dst, const u8 *src, size_t size) {
@@ -143,11 +143,10 @@ static u32 rotl32(u32 x, u32 n) { return (x << n) ^ (x >> (32 - n)); }
 
 static int neq0(u64 diff)
 {
-	// Constant time comparison to zero
+	// constant time comparison to zero
 	// return diff != 0 ? -1 : 0
-	u32 fold = (u32)(diff >> 32) | (u32)diff;
-	fold |= 0u - fold;
-	return -(int)(fold >> 31);
+	u64 half = (diff >> 32) | ((u32)diff);
+	return (1 & ((half - 1) >> 32)) - 1;
 }
 
 static u64 x16(const u8 a[16], const u8 b[16])
@@ -211,7 +210,7 @@ void crypto_chacha20_h(u8 out[32], const u8 key[32], const u8 in [16])
 
 	chacha20_rounds(block, block);
 
-	// Prevent reversal of the rounds by revealing only half of the buffer.
+	// prevent reversal of the rounds by revealing only half of the buffer.
 	store32_le_buf(out   , block   , 4); // constant
 	store32_le_buf(out+16, block+12, 4); // counter and nonce
 	WIPE_BUFFER(block);
@@ -233,7 +232,7 @@ u64 crypto_chacha20_djb(u8 *cipher_text, const u8 *plain_text,
 	size_t nb_blocks = text_size >> 6;
 	FOR (i, 0, nb_blocks) {
 		chacha20_rounds(pool, input);
-		if (plain_text != NULL) {
+		if (plain_text != 0) {
 			FOR (j, 0, 16) {
 				u32 p = pool[j] + input[j];
 				store32_le(cipher_text, p ^ load32_le(plain_text));
@@ -256,7 +255,7 @@ u64 crypto_chacha20_djb(u8 *cipher_text, const u8 *plain_text,
 
 	// Last (incomplete) block
 	if (text_size > 0) {
-		if (plain_text == NULL) {
+		if (plain_text == 0) {
 			plain_text = zero;
 		}
 		chacha20_rounds(pool, input);
@@ -302,7 +301,7 @@ u64 crypto_chacha20_x(u8 *cipher_text, const u8 *plain_text,
 /////////////////
 
 // h = (h + c) * r
-// Preconditions:
+// preconditions:
 //   ctx->h <= 4_ffffffff_ffffffff_ffffffff_ffffffff
 //   ctx->r <=   0ffffffc_0ffffffc_0ffffffc_0fffffff
 //   end    <= 1
@@ -318,8 +317,8 @@ static void poly_blocks(crypto_poly1305_ctx *ctx, const u8 *in,
 	const u32 r3 = ctx->r[3];
 	const u32 rr0 = (r0 >> 2) * 5;  // lose 2 bits...
 	const u32 rr1 = (r1 >> 2) + r1; // rr1 == (r1 >> 2) * 5
-	const u32 rr2 = (r2 >> 2) + r2; // rr2 == (r2 >> 2) * 5
-	const u32 rr3 = (r3 >> 2) + r3; // rr3 == (r3 >> 2) * 5
+	const u32 rr2 = (r2 >> 2) + r2; // rr1 == (r2 >> 2) * 5
+	const u32 rr3 = (r3 >> 2) + r3; // rr1 == (r3 >> 2) * 5
 	const u32 rr4 = r0 & 3;         // ...recover 2 bits
 	u32 h0 = ctx->h[0];
 	u32 h1 = ctx->h[1];
@@ -343,12 +342,12 @@ static void poly_blocks(crypto_poly1305_ctx *ctx, const u8 *in,
 		const u32 x4 =                                s4*rr4;
 
 		// partial reduction modulo 2^130 - 5
-		const u32 u5 = (u32)(x3 >> 32) + x4; // u5 <= 7ffffff5
-		const u64 u0 = (u32)(u5 >>  2) * 5 + (x0 & 0xffffffff);
-		const u64 u1 = (u32)(u0 >> 32)     + (x1 & 0xffffffff) + (x0 >> 32);
-		const u64 u2 = (u32)(u1 >> 32)     + (x2 & 0xffffffff) + (x1 >> 32);
-		const u64 u3 = (u32)(u2 >> 32)     + (x3 & 0xffffffff) + (x2 >> 32);
-		const u32 u4 = (u32)(u3 >> 32)     + (u5 & 3); // u4 <= 4
+		const u32 u5 = x4 + (x3 >> 32); // u5 <= 7ffffff5
+		const u64 u0 = (u5 >>  2) * 5 + (x0 & 0xffffffff);
+		const u64 u1 = (u0 >> 32)     + (x1 & 0xffffffff) + (x0 >> 32);
+		const u64 u2 = (u1 >> 32)     + (x2 & 0xffffffff) + (x1 >> 32);
+		const u64 u3 = (u2 >> 32)     + (x3 & 0xffffffff) + (x2 >> 32);
+		const u32 u4 = (u3 >> 32)     + (u5 & 3); // u4 <= 4
 
 		// Update the hash
 		h0 = u0 & 0xffffffff;
@@ -368,7 +367,7 @@ void crypto_poly1305_init(crypto_poly1305_ctx *ctx, const u8 key[32])
 {
 	ZERO(ctx->h, 5); // Initial hash is zero
 	ctx->c_idx = 0;
-	// Load r and pad (r has some of its bits cleared)
+	// load r and pad (r has some of its bits cleared)
 	load32_le_buf(ctx->r  , key   , 4);
 	load32_le_buf(ctx->pad, key+16, 4);
 	FOR (i, 0, 1) { ctx->r[i] &= 0x0fffffff; }
@@ -404,7 +403,7 @@ void crypto_poly1305_update(crypto_poly1305_ctx *ctx,
 	message      += nb_blocks << 4;
 	message_size &= 15;
 
-	// Remaining bytes (we never complete a block here)
+	// remaining bytes (we never complete a block here)
 	FOR (i, 0, message_size) {
 		ctx->c[ctx->c_idx] = message[i];
 		ctx->c_idx++;
@@ -422,7 +421,7 @@ void crypto_poly1305_final(crypto_poly1305_ctx *ctx, u8 mac[16])
 		poly_blocks(ctx, ctx->c, 1, 0);
 	}
 
-	// Check if we should subtract 2^130-5 by performing the
+	// check if we should subtract 2^130-5 by performing the
 	// corresponding carry propagation.
 	u64 c = 5;
 	FOR (i, 0, 4) {
@@ -430,7 +429,7 @@ void crypto_poly1305_final(crypto_poly1305_ctx *ctx, u8 mac[16])
 		c >>= 32;
 	}
 	c += ctx->h[4];
-	c  = (c >> 2) * 5; // Shift the carry back to the beginning
+	c  = (c >> 2) * 5; // shift the carry back to the beginning
 	// c now indicates how many times we should subtract 2^130-5 (0 or 1)
 	FOR (i, 0, 4) {
 		c += (u64)ctx->h[i] + ctx->pad[i];
@@ -476,7 +475,7 @@ static void blake2b_compress(crypto_blake2b_ctx *ctx, int is_last_block)
 		{ 14, 10,  4,  8,  9, 15, 13,  6,  1, 12,  0,  2, 11,  7,  5,  3 },
 	};
 
-	// Increment input offset
+	// increment input offset
 	u64   *x = ctx->input_offset;
 	size_t y = ctx->input_idx;
 	x[0] += y;
@@ -484,7 +483,7 @@ static void blake2b_compress(crypto_blake2b_ctx *ctx, int is_last_block)
 		x[1]++;
 	}
 
-	// Init work vector
+	// init work vector
 	u64 v0 = ctx->hash[0];  u64 v8  = iv[0];
 	u64 v1 = ctx->hash[1];  u64 v9  = iv[1];
 	u64 v2 = ctx->hash[2];  u64 v10 = iv[2];
@@ -494,7 +493,7 @@ static void blake2b_compress(crypto_blake2b_ctx *ctx, int is_last_block)
 	u64 v6 = ctx->hash[6];  u64 v14 = iv[6] ^ (u64)~(is_last_block - 1);
 	u64 v7 = ctx->hash[7];  u64 v15 = iv[7];
 
-	// Mangle work vector
+	// mangle work vector
 	u64 *input = ctx->input;
 #define BLAKE2_G(a, b, c, d, x, y)	\
 	a += b + x;  d = rotr64(d ^ a, 32); \
@@ -521,7 +520,7 @@ static void blake2b_compress(crypto_blake2b_ctx *ctx, int is_last_block)
 	BLAKE2_ROUND(8);  BLAKE2_ROUND(9);  BLAKE2_ROUND(10); BLAKE2_ROUND(11);
 #endif
 
-	// Update hash
+	// update hash
 	ctx->hash[0] ^= v0 ^ v8;   ctx->hash[1] ^= v1 ^ v9;
 	ctx->hash[2] ^= v2 ^ v10;  ctx->hash[3] ^= v3 ^ v11;
 	ctx->hash[4] ^= v4 ^ v12;  ctx->hash[5] ^= v5 ^ v13;
@@ -531,7 +530,7 @@ static void blake2b_compress(crypto_blake2b_ctx *ctx, int is_last_block)
 void crypto_blake2b_keyed_init(crypto_blake2b_ctx *ctx, size_t hash_size,
                                const u8 *key, size_t key_size)
 {
-	// Initial hash
+	// initial hash
 	COPY(ctx->hash, iv, 8);
 	ctx->hash[0] ^= 0x01010000 ^ (key_size << 8) ^ hash_size;
 
@@ -541,14 +540,13 @@ void crypto_blake2b_keyed_init(crypto_blake2b_ctx *ctx, size_t hash_size,
 	ctx->input_idx       = 0;
 	ZERO(ctx->input, 16);
 
-	// If there is a key, the first block is that key (padded with zeroes)
+	// if there is a key, the first block is that key (padded with zeroes)
 	if (key_size > 0) {
 		u8 key_block[128] = {0};
 		COPY(key_block, key, key_size);
-		// Same as calling crypto_blake2b_update(ctx, key_block , 128)
+		// same as calling crypto_blake2b_update(ctx, key_block , 128)
 		load64_le_buf(ctx->input, key_block, 16);
 		ctx->input_idx = 128;
-		WIPE_BUFFER(key_block);
 	}
 }
 
@@ -660,7 +658,7 @@ void crypto_blake2b(u8 *hash, size_t hash_size, const u8 *msg, size_t msg_size)
 // Argon2 operates on 1024 byte blocks.
 typedef struct { u64 a[128]; } blk;
 
-// Update a BLAKE2 hash with a 32 bit word, little endian.
+// updates a BLAKE2 hash with a 32 bit word, little endian.
 static void blake_update_32(crypto_blake2b_ctx *ctx, u32 input)
 {
 	u8 buf[4];
@@ -695,7 +693,7 @@ static void extended_hash(u8       *digest, u32 digest_size,
 	crypto_blake2b_final (&ctx, digest);
 
 	if (digest_size > 64) {
-		// The conversion to u64 avoids integer overflow on
+		// the conversion to u64 avoids integer overflow on
 		// ludicrously big hash sizes.
 		u32 r   = (u32)(((u64)digest_size + 31) >> 5) - 2;
 		u32 i   =  1;
@@ -728,14 +726,14 @@ static void extended_hash(u8       *digest, u32 digest_size,
 // Core of the compression function G.  Computes Z from R in place.
 static void g_rounds(blk *b)
 {
-	// Row rounds
+	// column rounds (work_block = Q)
 	for (int i = 0; i < 128; i += 16) {
 		ROUND(b->a[i   ], b->a[i+ 1], b->a[i+ 2], b->a[i+ 3],
 		      b->a[i+ 4], b->a[i+ 5], b->a[i+ 6], b->a[i+ 7],
 		      b->a[i+ 8], b->a[i+ 9], b->a[i+10], b->a[i+11],
 		      b->a[i+12], b->a[i+13], b->a[i+14], b->a[i+15]);
 	}
-	// Column rounds
+	// row rounds (b = Z)
 	for (int i = 0; i < 16; i += 2) {
 		ROUND(b->a[i   ], b->a[i+ 1], b->a[i+ 16], b->a[i+ 17],
 		      b->a[i+32], b->a[i+33], b->a[i+ 48], b->a[i+ 49],
@@ -746,15 +744,16 @@ static void g_rounds(blk *b)
 
 const crypto_argon2_extras crypto_argon2_no_extras = { 0, 0, 0, 0 };
 
-void crypto_argon2_init(crypto_argon2_ctx *ctx, u32 hash_size, void *work_area,
-                        crypto_argon2_config config,
-                        crypto_argon2_inputs inputs,
-                        crypto_argon2_extras extras)
+void crypto_argon2(u8 *hash, u32 hash_size, void *work_area,
+                   crypto_argon2_config config,
+                   crypto_argon2_inputs inputs,
+                   crypto_argon2_extras extras)
 {
 	const u32 segment_size = config.nb_blocks / config.nb_lanes / 4;
 	const u32 lane_size    = segment_size * 4;
+	const u32 nb_blocks    = lane_size * config.nb_lanes; // rounding down
 
-	// Work area seen as blocks (must be suitably aligned)
+	// work area seen as blocks (must be suitably aligned)
 	blk *blocks = (blk*)work_area;
 	{
 		u8 initial_hash[72]; // 64 bytes plus 2 words for future hashes
@@ -770,10 +769,9 @@ void crypto_argon2_init(crypto_argon2_ctx *ctx, u32 hash_size, void *work_area,
 		blake_update_32_buf (&ctx, inputs.salt, inputs.salt_size);
 		blake_update_32_buf (&ctx, extras.key,  extras.key_size);
 		blake_update_32_buf (&ctx, extras.ad,   extras.ad_size);
-		crypto_blake2b_final(&ctx, initial_hash); // Fill 64 first bytes only
+		crypto_blake2b_final(&ctx, initial_hash); // fill 64 first bytes only
 
-		// Fill the first 2 blocks of each lane.
-		// Could be done in parallel, but it would complicate the API.
+		// fill first 2 blocks of each lane
 		u8 hash_area[1024];
 		FOR_T(u32, l, 0, config.nb_lanes) {
 			FOR_T(u32, i, 0, 2) {
@@ -788,151 +786,137 @@ void crypto_argon2_init(crypto_argon2_ctx *ctx, u32 hash_size, void *work_area,
 		WIPE_BUFFER(hash_area);
 	}
 
-	// Prepare context for further iterations
-	ctx->config        = config;
-	ctx->work_area     = work_area;
-	ctx->hash_size     = hash_size;
-}
+	// Argon2i and Argon2id start with constant time indexing
+	int constant_time = config.algorithm != CRYPTO_ARGON2_D;
 
-void crypto_argon2_segment(const crypto_argon2_ctx *ctx,
-                           u32 pass, u32 slice, u32 lane)
-{
-	const u32 segment_size  = ctx->config.nb_blocks / ctx->config.nb_lanes / 4;
-	const u32 lane_size     = segment_size * 4;
-	const u32 nb_blocks     = lane_size * ctx->config.nb_lanes; // rounding down
-	const u32 pass_offset   = pass == 0 && slice == 0 ? 2 : 0;
-	const u32 slice_offset  = slice * segment_size;
-	const int argon2_i      = ctx->config.algorithm == CRYPTO_ARGON2_I;
-	const int argon2_id     = ctx->config.algorithm == CRYPTO_ARGON2_ID;
-	const int constant_time = argon2_i || (argon2_id && slice < 2 && pass == 0);
-	blk      *blocks        = (blk*)ctx->work_area;
-	blk       tmp;
+	// Fill (and re-fill) the rest of the blocks
+	//
+	// Note: even though each segment within the same slice can be
+	// computed in parallel, (one thread per lane), we are computing
+	// them sequentially, because Monocypher doesn't support threads.
+	//
+	// Yet optimal performance (and therefore security) requires one
+	// thread per lane. The only reason Monocypher supports multiple
+	// lanes is compatibility.
+	blk tmp;
+	FOR_T(u32, pass, 0, config.nb_passes) {
+		FOR_T(u32, slice, 0, 4) {
+			// On the first slice of the first pass,
+			// blocks 0 and 1 are already filled, hence pass_offset.
+			u32 pass_offset  = pass == 0 && slice == 0 ? 2 : 0;
+			u32 slice_offset = slice * segment_size;
 
-	blk index_block;
-	u32 index_ctr = 1;
-	FOR_T (u32, block, pass_offset, segment_size) {
-		// Current and previous blocks
-		u32  lane_offset   = lane * lane_size;
-		blk *segment_start = blocks + lane_offset + slice_offset;
-		blk *current       = segment_start + block;
-		blk *previous      =
-			block == 0 && slice_offset == 0
-			? segment_start + lane_size - 1
-			: segment_start + block - 1;
-
-		u64 index_seed;
-		if (constant_time) {
-			if (block == pass_offset || (block % 128) == 0) {
-				// Fill or refresh deterministic indices block
-
-				// Seed the beginning of the block...
-				ZERO(index_block.a, 128);
-				index_block.a[0] = pass;
-				index_block.a[1] = lane;
-				index_block.a[2] = slice;
-				index_block.a[3] = nb_blocks;
-				index_block.a[4] = ctx->config.nb_passes;
-				index_block.a[5] = ctx->config.algorithm;
-				index_block.a[6] = index_ctr;
-				index_ctr++;
-
-				// ... then shuffle it
-				copy_block(&tmp, &index_block);
-				g_rounds  (&index_block);
-				xor_block (&index_block, &tmp);
-				copy_block(&tmp, &index_block);
-				g_rounds  (&index_block);
-				xor_block (&index_block, &tmp);
+			// Argon2id switches back to non-constant time indexing
+			// after the first two slices of the first pass
+			if (slice == 2 && config.algorithm == CRYPTO_ARGON2_ID) {
+				constant_time = 0;
 			}
-			index_seed = index_block.a[block % 128];
-		} else {
-			index_seed = previous->a[0];
+
+			// Each iteration of the following loop may be performed in
+			// a separate thread.  All segments must be fully completed
+			// before we start filling the next slice.
+			FOR_T(u32, segment, 0, config.nb_lanes) {
+				blk index_block;
+				u32 index_ctr = 1;
+				FOR_T (u32, block, pass_offset, segment_size) {
+					// Current and previous blocks
+					u32  lane_offset   = segment * lane_size;
+					blk *segment_start = blocks + lane_offset + slice_offset;
+					blk *current       = segment_start + block;
+					blk *previous      =
+						block == 0 && slice_offset == 0
+						? segment_start + lane_size - 1
+						: segment_start + block - 1;
+
+					u64 index_seed;
+					if (constant_time) {
+						if (block == pass_offset || (block % 128) == 0) {
+							// Fill or refresh deterministic indices block
+
+							// seed the beginning of the block...
+							ZERO(index_block.a, 128);
+							index_block.a[0] = pass;
+							index_block.a[1] = segment;
+							index_block.a[2] = slice;
+							index_block.a[3] = nb_blocks;
+							index_block.a[4] = config.nb_passes;
+							index_block.a[5] = config.algorithm;
+							index_block.a[6] = index_ctr;
+							index_ctr++;
+
+							// ... then shuffle it
+							copy_block(&tmp, &index_block);
+							g_rounds  (&index_block);
+							xor_block (&index_block, &tmp);
+							copy_block(&tmp, &index_block);
+							g_rounds  (&index_block);
+							xor_block (&index_block, &tmp);
+						}
+						index_seed = index_block.a[block % 128];
+					} else {
+						index_seed = previous->a[0];
+					}
+
+					// Establish the reference set.  *Approximately* comprises:
+					// - The last 3 slices (if they exist yet)
+					// - The already constructed blocks in the current segment
+					u32 next_slice   = ((slice + 1) % 4) * segment_size;
+					u32 window_start = pass == 0 ? 0     : next_slice;
+					u32 nb_segments  = pass == 0 ? slice : 3;
+					u64 lane         =
+						pass == 0 && slice == 0
+						? segment
+						: (index_seed >> 32) % config.nb_lanes;
+					u32 window_size  =
+						nb_segments * segment_size +
+						(lane  == segment ? block-1 :
+						 block == 0       ? (u32)-1 : 0);
+
+					// Find reference block
+					u64  j1        = index_seed & 0xffffffff; // block selector
+					u64  x         = (j1 * j1)         >> 32;
+					u64  y         = (window_size * x) >> 32;
+					u64  z         = (window_size - 1) - y;
+					u64  ref       = (window_start + z) % lane_size;
+					u32  index     = lane * lane_size + (u32)ref;
+					blk *reference = blocks + index;
+
+					// Shuffle the previous & reference block
+					// into the current block
+					copy_block(&tmp, previous);
+					xor_block (&tmp, reference);
+					if (pass == 0) { copy_block(current, &tmp); }
+					else           { xor_block (current, &tmp); }
+					g_rounds  (&tmp);
+					xor_block (current, &tmp);
+				}
+			}
 		}
-
-		// Establish the reference set.  *Approximately* comprises:
-		// - The last 3 slices (if they exist yet)
-		// - The already constructed blocks in the current segment
-		u32 next_slice   = ((slice + 1) % 4) * segment_size;
-		u32 window_start = pass == 0 ? 0     : next_slice;
-		u32 nb_segments  = pass == 0 ? slice : 3;
-		u32 ref_lane     =
-			pass == 0 && slice == 0
-			? lane
-			: (u32)(index_seed >> 32) % ctx->config.nb_lanes;
-		u32 window_size  =
-			nb_segments * segment_size +
-			(ref_lane  == lane ? block-1 :
-			 block     == 0    ? (u32)-1 : 0);
-
-		// Find reference block
-		u64  j1        = index_seed & 0xffffffff; // block selector
-		u64  x         = (j1 * j1)         >> 32;
-		u64  y         = (window_size * x) >> 32;
-		u64  z         = (window_size - 1) - y;
-		u32  ref       = (u32)((window_start + z) % lane_size);
-		u32  index     = ref_lane * lane_size + ref;
-		blk *reference = blocks + index;
-
-		// Shuffle previous & reference block into the current one
-		copy_block(&tmp, previous);
-		xor_block (&tmp, reference);
-		if (pass == 0) { copy_block(current, &tmp); }
-		else           { xor_block (current, &tmp); }
-		g_rounds  (&tmp);
-		xor_block (current, &tmp);
 	}
 
 	// Wipe temporary block
 	volatile u64* p = tmp.a;
 	ZERO(p, 128);
-}
-
-void crypto_argon2_final(const crypto_argon2_ctx *ctx, u8 *hash)
-{
-	const u32 segment_size = ctx->config.nb_blocks / ctx->config.nb_lanes / 4;
-	const u32 lane_size    = segment_size * 4;
-	blk      *blocks       = (blk*)ctx->work_area;
 
 	// XOR last blocks of each lane
 	blk *last_block = blocks + lane_size - 1;
-	FOR_T (u32, lane, 1, ctx->config.nb_lanes) {
+	FOR_T (u32, lane, 1, config.nb_lanes) {
 		blk *next_block = last_block + lane_size;
 		xor_block(next_block, last_block);
 		last_block = next_block;
 	}
 
-	// Serialize last block (copy is necessary to allow aliasing inputs)
+	// Serialize last block
 	u8 final_block[1024];
 	store64_le_buf(final_block, last_block->a, 128);
 
 	// Wipe work area
-	volatile u64*p = (u64*)ctx->work_area;
-	ZERO(p, 128 * ctx->config.nb_blocks);
+	p = (u64*)work_area;
+	ZERO(p, 128 * nb_blocks);
 
 	// Hash the very last block with H' into the output hash
-	extended_hash(hash, ctx->hash_size, final_block, 1024);
+	extended_hash(hash, hash_size, final_block, 1024);
 	WIPE_BUFFER(final_block);
-}
-
-void crypto_argon2(u8 *hash, u32 hash_size, void *work_area,
-                   crypto_argon2_config config,
-                   crypto_argon2_inputs inputs,
-                   crypto_argon2_extras extras)
-{
-	crypto_argon2_ctx ctx;
-	crypto_argon2_init(&ctx, hash_size, work_area, config, inputs, extras);
-
-	FOR_T (u32, pass, 0, config.nb_passes) {
-		FOR_T (u32, slice, 0, 4) {
-			// May be done in parallel, one thread per lane.
-			FOR_T(u32, lane, 0, config.nb_lanes) {
-				crypto_argon2_segment(&ctx, pass, slice, lane);
-			}
-			// Sync point: wait for all lanes to complete.
-		}
-	}
-
-	crypto_argon2_final(&ctx, hash);
 }
 
 ////////////////////////////////////
@@ -990,53 +974,23 @@ static void fe_neg (fe h,const fe f           ){FOR(i,0,10) h[i] = -f[i];      }
 static void fe_add (fe h,const fe f,const fe g){FOR(i,0,10) h[i] = f[i] + g[i];}
 static void fe_sub (fe h,const fe f,const fe g){FOR(i,0,10) h[i] = f[i] - g[i];}
 
-// Some compilers, when inlining fe_cswap() or fe_ccopy(), may introduce
-// a timing leak.  It happens when it notices `b` has only 2 possible
-// values, and either replace the arithmetic by a secret dependent
-// branch, or (as has been observed), swap pointers instead of values,
-// which introduces a secret dependent index.
-//
-// We apply two mitigations here:
-// - Add `volatile` in the mask declaration.
-// - Unroll the copy loop (costs couple hundred bytes of binary code).
-//
-// As of June 2026, those mitigation work when applied separately or
-// together.  Applying them both is currently overkill, but may help
-// delay the day compilers grow clever enough to defeat it.  (The true
-// fix is in the semantics of the language itself: C currently has no
-// way to specify constant time code).
-//
-// Note (Loup): as of June 2026, the problem has yet to surface in
-// fe_cswap(), but since this is almost the same code as fe_ccopy() I
-// believe it is more prudent to apply the precaution there too.
 static void fe_cswap(fe f, fe g, int b)
 {
-	volatile i32 mask = -b; // -1 = 0xffffffff
-	i32 x0 = (f[0] ^ g[0]) & mask;    f[0] = f[0] ^ x0;    g[0] = g[0] ^ x0;
-	i32 x1 = (f[1] ^ g[1]) & mask;    f[1] = f[1] ^ x1;    g[1] = g[1] ^ x1;
-	i32 x2 = (f[2] ^ g[2]) & mask;    f[2] = f[2] ^ x2;    g[2] = g[2] ^ x2;
-	i32 x3 = (f[3] ^ g[3]) & mask;    f[3] = f[3] ^ x3;    g[3] = g[3] ^ x3;
-	i32 x4 = (f[4] ^ g[4]) & mask;    f[4] = f[4] ^ x4;    g[4] = g[4] ^ x4;
-	i32 x5 = (f[5] ^ g[5]) & mask;    f[5] = f[5] ^ x5;    g[5] = g[5] ^ x5;
-	i32 x6 = (f[6] ^ g[6]) & mask;    f[6] = f[6] ^ x6;    g[6] = g[6] ^ x6;
-	i32 x7 = (f[7] ^ g[7]) & mask;    f[7] = f[7] ^ x7;    g[7] = g[7] ^ x7;
-	i32 x8 = (f[8] ^ g[8]) & mask;    f[8] = f[8] ^ x8;    g[8] = g[8] ^ x8;
-	i32 x9 = (f[9] ^ g[9]) & mask;    f[9] = f[9] ^ x9;    g[9] = g[9] ^ x9;
+	i32 mask = -b; // -1 = 0xffffffff
+	FOR (i, 0, 10) {
+		i32 x = (f[i] ^ g[i]) & mask;
+		f[i] = f[i] ^ x;
+		g[i] = g[i] ^ x;
+	}
 }
 
 static void fe_ccopy(fe f, const fe g, int b)
 {
-	volatile i32 mask = -b; // -1 = 0xffffffff
-	i32 x0 = (f[0] ^ g[0]) & mask;    f[0] = f[0] ^ x0;
-	i32 x1 = (f[1] ^ g[1]) & mask;    f[1] = f[1] ^ x1;
-	i32 x2 = (f[2] ^ g[2]) & mask;    f[2] = f[2] ^ x2;
-	i32 x3 = (f[3] ^ g[3]) & mask;    f[3] = f[3] ^ x3;
-	i32 x4 = (f[4] ^ g[4]) & mask;    f[4] = f[4] ^ x4;
-	i32 x5 = (f[5] ^ g[5]) & mask;    f[5] = f[5] ^ x5;
-	i32 x6 = (f[6] ^ g[6]) & mask;    f[6] = f[6] ^ x6;
-	i32 x7 = (f[7] ^ g[7]) & mask;    f[7] = f[7] ^ x7;
-	i32 x8 = (f[8] ^ g[8]) & mask;    f[8] = f[8] ^ x8;
-	i32 x9 = (f[9] ^ g[9]) & mask;    f[9] = f[9] ^ x9;
+	i32 mask = -b; // -1 = 0xffffffff
+	FOR (i, 0, 10) {
+		i32 x = (f[i] ^ g[i]) & mask;
+		f[i] = f[i] ^ x;
+	}
 }
 
 
@@ -1165,8 +1119,8 @@ static void fe_ccopy(fe f, const fe g, int b)
 	h[0]=(i32)t0;  h[1]=(i32)t1;  h[2]=(i32)t2;  h[3]=(i32)t3;  h[4]=(i32)t4; \
 	h[5]=(i32)t5;  h[6]=(i32)t6;  h[7]=(i32)t7;  h[8]=(i32)t8;  h[9]=(i32)t9
 
-// Decode a field element from a byte buffer.
-// `nb_mask` specifies how many bits we ignore.
+// Decodes a field element from a byte buffer.
+// mask specifies how many bits we ignore.
 // Traditionally we ignore 1. It's useful for EdDSA,
 // which uses that bit to denote the sign of x.
 // Elligator however uses positive representatives,
@@ -1370,7 +1324,7 @@ static void fe_sq(fe h, const fe f)
 	FE_CARRY;
 }
 
-//  Parity check.  Return 0 if even, 1 if odd
+//  Parity check.  Returns 0 if even, 1 if odd
 static int fe_isodd(const fe f)
 {
 	u8 s[32];
@@ -1380,7 +1334,7 @@ static int fe_isodd(const fe f)
 	return isodd;
 }
 
-// Return 1 if equal, 0 if not equal
+// Returns 1 if equal, 0 if not equal
 static int fe_isequal(const fe f, const fe g)
 {
 	u8 fs[32];
@@ -1394,7 +1348,7 @@ static int fe_isequal(const fe f, const fe g)
 }
 
 // Inverse square root.
-// Return true if x is a square, false otherwise.
+// Returns true if x is a square, false otherwise.
 // After the call:
 //   isr = sqrt(1/x)        if x is a non-zero square.
 //   isr = sqrt(sqrt(-1)/x) if x is not a square.
@@ -1511,7 +1465,7 @@ static void fe_invert(fe out, const fe x)
 	WIPE_BUFFER(tmp);
 }
 
-// Trim a scalar for scalar multiplication
+// trim a scalar for scalar multiplication
 void crypto_eddsa_trim_scalar(u8 out[32], const u8 in[32])
 {
 	COPY(out, in, 32);
@@ -1520,10 +1474,10 @@ void crypto_eddsa_trim_scalar(u8 out[32], const u8 in[32])
 	out[31] |= 64;
 }
 
-// Get bit from scalar at position i
+// get bit from scalar at position i
 static int scalar_bit(const u8 s[32], int i)
 {
-	if (i < 0) { return 0; } // Handle -1 for sliding windows
+	if (i < 0) { return 0; } // handle -1 for sliding windows
 	return (s[i>>3] >> (i&7)) & 1;
 }
 
@@ -1533,11 +1487,15 @@ static int scalar_bit(const u8 s[32], int i)
 static void scalarmult(u8 q[32], const u8 scalar[32], const u8 p[32],
                        int nb_bits)
 {
+	// computes the scalar product
+	fe x1;
+	fe_frombytes(x1, p);
+
+	// computes the actual scalar product (the result is in x2 and z2)
+	fe x2, z2, x3, z3, t0, t1;
 	// Montgomery ladder
 	// In projective coordinates, to avoid divisions: x = X / Z
 	// We don't care about the y coordinate, it's only 1 bit of information
-	fe x1, x2, z2, x3, z3, t0, t1;
-	fe_frombytes(x1, p);
 	fe_1(x2);        fe_0(z2); // "zero" point
 	fe_copy(x3, x1); fe_1(z3); // "one"  point
 	int swap = 0;
@@ -1549,7 +1507,7 @@ static void scalarmult(u8 q[32], const u8 scalar[32], const u8 p[32],
 		fe_cswap(z2, z3, swap);
 		swap = b;  // anticipates one last swap after the loop
 
-		// Montgomery ladder step: replace (P2, P3) by (P2*2, P2+P3)
+		// Montgomery ladder step: replaces (P2, P3) by (P2*2, P2+P3)
 		// with differential addition
 		fe_sub(t0, x3, z3);
 		fe_sub(t1, x2, z2);
@@ -1570,12 +1528,12 @@ static void scalarmult(u8 q[32], const u8 scalar[32], const u8 p[32],
 		fe_mul(z3, x1, z2);
 		fe_mul(z2, t1, t0);
 	}
-	// Last swap is necessary to compensate for the xor trick
+	// last swap is necessary to compensate for the xor trick
 	// Note: after this swap, P3 == P2 + P1.
 	fe_cswap(x2, x3, swap);
 	fe_cswap(z2, z3, swap);
 
-	// Normalise the coordinates: x == X / Z
+	// normalises the coordinates: x == X / Z
 	fe_invert(z2, z2);
 	fe_mul(x2, x2, z2);
 	fe_tobytes(q, x2);
@@ -1589,14 +1547,15 @@ void crypto_x25519(u8       raw_shared_secret[32],
                    const u8 your_secret_key  [32],
                    const u8 their_public_key [32])
 {
+	// restrict the possible scalar values
 	u8 e[32];
 	crypto_eddsa_trim_scalar(e, your_secret_key);
 	scalarmult(raw_shared_secret, e, their_public_key, 255);
 	WIPE_BUFFER(e);
 }
 
-void crypto_x25519_public_key_small(u8       public_key[32],
-                                    const u8 secret_key[32])
+void crypto_x25519_public_key(u8       public_key[32],
+                              const u8 secret_key[32])
 {
 	static const u8 base_point[32] = {9};
 	crypto_x25519(public_key, secret_key, base_point);
@@ -1746,7 +1705,7 @@ static void ge_tobytes(u8 s[32], const ge *h)
 	fe_mul(x, h->X, recip);
 	fe_mul(y, h->Y, recip);
 	fe_tobytes(s, y);
-	s[31] ^= (u8)fe_isodd(x) << 7;
+	s[31] ^= fe_isodd(x) << 7;
 
 	WIPE_BUFFER(recip);
 	WIPE_BUFFER(x);
@@ -1982,7 +1941,7 @@ static int slide_step(slide_ctx *ctx, int width, int i, const u8 scalar[32])
 		if (scalar_bit(scalar, i) == scalar_bit(scalar, i - 1)) {
 			ctx->next_check--;
 		} else {
-			// Compute digit of next window
+			// compute digit of next window
 			int w = MIN(width, i + 1);
 			int v = -(scalar_bit(scalar, i) << (w-1));
 			FOR_T (int, j, 0, w-1) {
@@ -2026,7 +1985,7 @@ int crypto_eddsa_check_equation(const u8 signature[64], const u8 public_key[32],
 		}
 	}
 
-	// Look-up table for minus_A
+	// look-up table for minus_A
 	ge_cached lutA[P_W_SIZE];
 	{
 		ge minus_A2, tmp;
@@ -2062,15 +2021,15 @@ int crypto_eddsa_check_equation(const u8 signature[64], const u8 public_key[32],
 	// The multiplication by 8 eliminates any low-order component
 	// and ensures consistency with batched verification.
 	ge_cached cached;
+	u8 check[32];
+	static const u8 zero_point[32] = {1}; // Point of order 1
 	ge_cache(&cached, &minus_R);
 	ge_add(sum, sum, &cached);
 	ge_double(sum, sum, &minus_R); // reuse minus_R as temporary
 	ge_double(sum, sum, &minus_R); // reuse minus_R as temporary
 	ge_double(sum, sum, &minus_R); // reuse minus_R as temporary
-	// The zero point is the only point with y == 1, that is Y == Z
-	// (Z is never zero: the Edwards addition law is complete).
-	// Checking this directly saves a field inversion.
-	return fe_isequal(sum->Y, sum->Z) - 1;
+	ge_tobytes(check, sum);
+	return crypto_verify32(check, zero_point);
 }
 
 // 5-bit signed comb in cached format (Niels coordinates, Z=1)
@@ -2200,7 +2159,7 @@ static void lookup_add(ge *p, ge_precomp *tmp_c, fe tmp_a, fe tmp_b,
 // p = [scalar]B, where B is the base point
 static void ge_scalarmult_base(ge *p, const u8 scalar[32])
 {
-	// Twin 4-bits signed combs, from Mike Hamburg's
+	// twin 4-bits signed combs, from Mike Hamburg's
 	// Fast and compact elliptic-curve cryptography (2012)
 	// 1 / 2 modulo L
 	static const u8 half_mod_L[32] = {
@@ -2293,9 +2252,9 @@ static void hash_reduce(u8 h[32],
 // - The public key                  (secret_key[32..63])
 //
 // The seed and the public key are bundled together to make sure users
-// don't use mismatch seeds and public keys, which would instantly leak
-// the secret scalar and allow forgeries (allowing this to happen has
-// resulted in critical vulnerabilities in the wild).
+// don't use mismatched seeds and public keys, which would instantly
+// leak the secret scalar and allow forgeries (allowing this to happen
+// has resulted in critical vulnerabilities in the wild).
 //
 // The seed is hashed to derive the secret scalar and a secret prefix.
 // The sole purpose of the prefix is to generate a secret random nonce.
@@ -2346,7 +2305,7 @@ void crypto_eddsa_sign(u8 signature [64], const u8 secret_key[64],
 {
 	u8 a[64];  // secret scalar and prefix
 	u8 r[32];  // secret deterministic "random" nonce
-	u8 h[32];  // publicly verifiable hash of the message (not wiped)
+	u8 h[32];  // publically verifiable hash of the message (not wiped)
 	u8 R[32];  // first half of the signature (allows overlapping inputs)
 
 	crypto_blake2b(a, 64, secret_key, 32);
@@ -2414,7 +2373,7 @@ void crypto_x25519_to_eddsa(u8 eddsa[32], const u8 x25519[32])
 /// Dirty ephemeral public key generation ///
 /////////////////////////////////////////////
 
-// Those functions generates a public key *without* clearing the
+// Those functions generates a public key, *without* clearing the
 // cofactor.  Sending that key over the network leaks 3 bits of the
 // private key.  Use only to generate ephemeral keys that will be hidden
 // with crypto_curve_to_hidden().
@@ -2497,7 +2456,7 @@ void crypto_x25519_dirty_small(u8 public_key[32], const u8 secret_key[32])
 		0xce, 0x36, 0x9a, 0x1e, 0x5e, 0x31, 0x47, 0xa2,
 		0x6d, 0x37, 0x7c, 0xfd, 0x20, 0xb5, 0xdf, 0x75,
 	};
-	// Separate the main factor & the cofactor of the scalar
+	// separate the main factor & the cofactor of the scalar
 	u8 scalar[32];
 	crypto_eddsa_trim_scalar(scalar, secret_key);
 
@@ -2564,8 +2523,7 @@ static void select_lop(fe out, const fe x, const fe k, u8 cofactor)
 // then add a low order point.  The scalar multiplication is done in
 // Edwards space for more speed (*2 compared to the "small" version).
 // The cost is a bigger binary for programs that don't also sign messages.
-static void x25519_dirty_fast(u8 public_key[32], const u8 secret_key[32],
-                              int add_lop)
+void crypto_x25519_dirty_fast(u8 public_key[32], const u8 secret_key[32])
 {
 	// Compute clean scalar multiplication
 	u8 scalar[32];
@@ -2575,41 +2533,28 @@ static void x25519_dirty_fast(u8 public_key[32], const u8 secret_key[32],
 
 	// Compute low order point
 	fe t1, t2;
+	select_lop(t1, lop_x, sqrtm1, secret_key[0]);
+	select_lop(t2, lop_y, fe_one, secret_key[0] + 2);
 	ge_precomp low_order_point;
-	if (add_lop) {
-		select_lop(t1, lop_x, sqrtm1, secret_key[0]);
-		select_lop(t2, lop_y, fe_one, secret_key[0] + 2);
-		fe_add(low_order_point.Yp, t2, t1);
-		fe_sub(low_order_point.Ym, t2, t1);
-		fe_mul(low_order_point.T2, t2, t1);
-		fe_mul(low_order_point.T2, low_order_point.T2, D2);
+	fe_add(low_order_point.Yp, t2, t1);
+	fe_sub(low_order_point.Ym, t2, t1);
+	fe_mul(low_order_point.T2, t2, t1);
+	fe_mul(low_order_point.T2, low_order_point.T2, D2);
 
-		// Add low order point to the public key
-		ge_madd(&pk, &pk, &low_order_point, t1, t2);
-	}
+	// Add low order point to the public key
+	ge_madd(&pk, &pk, &low_order_point, t1, t2);
 
 	// Convert to Montgomery u coordinate (we ignore the sign)
-	// u = (1+y)/(1-y) = (Z+Y)/(Z-Y)
 	fe_add(t1, pk.Z, pk.Y);
 	fe_sub(t2, pk.Z, pk.Y);
 	fe_invert(t2, t2);
 	fe_mul(t1, t1, t2);
+
 	fe_tobytes(public_key, t1);
 
 	WIPE_BUFFER(t1);    WIPE_CTX(&pk);
 	WIPE_BUFFER(t2);    WIPE_CTX(&low_order_point);
 	WIPE_BUFFER(scalar);
-}
-
-void crypto_x25519_dirty_fast(u8 public_key[32], const u8 secret_key[32])
-{
-	x25519_dirty_fast(public_key, secret_key, 1);
-}
-
-void crypto_x25519_public_key(u8 public_key[32], const u8 secret_key[32])
-{
-	// Scalar multiplication is about twice as fast in Edwards space.
-	x25519_dirty_fast(public_key, secret_key, 0);
 }
 
 ///////////////////
@@ -2619,7 +2564,7 @@ static const fe A = {486662};
 
 // Elligator direct map
 //
-// Compute the point corresponding to a representative, encoded in 32
+// Computes the point corresponding to a representative, encoded in 32
 // bytes (little Endian).  Since positive representatives fits in 254
 // bits, The two most significant bits are ignored.
 //
@@ -2706,13 +2651,13 @@ void crypto_elligator_map(u8 curve[32], const u8 hidden[32])
 
 // Elligator inverse map
 //
-// Compute the representative of a point, if possible.  If not, do
-// nothing and return -1.  Note that the success of the operation
+// Computes the representative of a point, if possible.  If not, it does
+// nothing and returns -1.  Note that the success of the operation
 // depends only on the point (more precisely its u coordinate).  The
-// tweak parameter is used only upon success.
+// tweak parameter is used only upon success
 //
 // The tweak should be a random byte.  Beyond that, its contents are an
-// implementation detail.  Currently, the tweak comprises:
+// implementation detail. Currently, the tweak comprises:
 // - Bit  1  : sign of the v coordinate (0 if positive, 1 if negative)
 // - Bit  2-5: not used
 // - Bits 6-7: random padding
@@ -2793,7 +2738,7 @@ void crypto_elligator_key_pair(u8 hidden[32], u8 secret_key[32], u8 seed[32])
 ///////////////////////
 
 // Montgomery reduction.
-// Divide x by (2^256), and reduce the result modulo L
+// Divides x by (2^256), and reduces the result modulo L
 //
 // Precondition:
 //   x < L * 2^256
@@ -2917,7 +2862,7 @@ static void lock_auth(u8 mac[16], const u8  auth_key[32],
 	u8 sizes[16]; // Not secret, not wiped
 	store64_le(sizes + 0, ad_size);
 	store64_le(sizes + 8, text_size);
-	crypto_poly1305_ctx poly_ctx;           // Auto wiped...
+	crypto_poly1305_ctx poly_ctx;           // auto wiped...
 	crypto_poly1305_init  (&poly_ctx, auth_key);
 	crypto_poly1305_update(&poly_ctx, ad         , ad_size);
 	crypto_poly1305_update(&poly_ctx, zero       , gap(ad_size, 16));
@@ -2955,7 +2900,7 @@ void crypto_aead_write(crypto_aead_ctx *ctx, u8 *cipher_text, u8 mac[16],
                        const u8 *ad,         size_t ad_size,
                        const u8 *plain_text, size_t text_size)
 {
-	u8 auth_key[64]; // The last 32 bytes are used for rekeying.
+	u8 auth_key[64]; // the last 32 bytes are used for rekeying.
 	crypto_chacha20_djb(auth_key, 0, 64, ctx->key, ctx->nonce, ctx->counter);
 	crypto_chacha20_djb(cipher_text, plain_text, text_size,
 	                    ctx->key, ctx->nonce, ctx->counter + 1);
@@ -2968,7 +2913,7 @@ int crypto_aead_read(crypto_aead_ctx *ctx, u8 *plain_text, const u8 mac[16],
                      const u8 *ad,          size_t ad_size,
                      const u8 *cipher_text, size_t text_size)
 {
-	u8 auth_key[64]; // The last 32 bytes are used for rekeying.
+	u8 auth_key[64]; // the last 32 bytes are used for rekeying.
 	u8 real_mac[16];
 	crypto_chacha20_djb(auth_key, 0, 64, ctx->key, ctx->nonce, ctx->counter);
 	lock_auth(real_mac, auth_key, ad, ad_size, cipher_text, text_size);

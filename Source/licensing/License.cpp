@@ -1,44 +1,67 @@
 #include "License.h"
+#include "PublicKey.h"
 
 namespace tx::lic
 {
 
-Manager::Manager (const char* productCode) : productId (productCode)
+Manager::Manager (const char* productCode)
+    : productId (productCode),
+      machine (txlic::currentMachine()),
+      store (txlic::Store::systemDefault())
 {
-    tx::setLicenseProduct (productCode);
-    code = juce::String::fromUTF8 (tx::machineId().c_str());
+    jassert (txlic::isKnownProduct (productCode));   // codigo de Licencias/core/TxLicence.h (kProducts)
+    machineCode = juce::String::fromUTF8 (txlic::formatMachineId (machine).c_str());
     refresh();
-    startTimer (30 * 60 * 1000);   // el kit pide volver a comprobar cada ~30 min
+    startTimer (3000);
 }
 
 Manager::~Manager() { stopTimer(); }
 
 void Manager::refresh()
 {
-    tx::setLicenseProduct (productId.toRawUTF8());
-    info = tx::checkLicense();
-    licensed.store (info.licensed());
+    lastStamp = store.stamp();
+    lastDay = txlic::todayLocal();
+    check = txlic::verifyBest (store.readAll(), txlic::kPublicKey, productId.toStdString(), machine, lastDay);
+    licensed.store (check.ok(), std::memory_order_relaxed);
+    sendChangeMessage();
+}
+
+void Manager::timerCallback()
+{
+    if (store.stamp() != lastStamp || txlic::todayLocal() != lastDay)
+        refresh();
 }
 
 bool Manager::install (const juce::String& text, juce::String& error)
 {
-    tx::setLicenseProduct (productId.toRawUTF8());
-    tx::LicenseInfo li;
     std::string err;
-    const bool ok = tx::installLicense (text.toStdString(), li, err);
-    if (ok)
+    txlic::Check result;
+    const bool ok = store.install (text.toStdString(), txlic::kPublicKey, productId.toStdString(), machine,
+                                   txlic::todayLocal(), result, err);
+    if (! ok)
     {
-        info = li;
-        licensed.store (true);
-    }
-    else
         error = juce::String::fromUTF8 (err.c_str());
-    return ok;
+        return false;
+    }
+    refresh();
+    return true;
 }
 
 juce::String Manager::summary() const
 {
-    return juce::String::fromUTF8 (tx::licenseSummary (info).c_str());
+    return juce::String::fromUTF8 (txlic::statusText (check).c_str());
+}
+
+juce::String Manager::productsText() const
+{
+    juce::StringArray s;
+    for (auto& p : check.licence.products)
+    {
+        if (p == "*") return juce::String::fromUTF8 ("todos los plugins TxSound");
+        const char* n = txlic::productName (p);
+        s.add (juce::String::fromUTF8 (n ? n : p.c_str()));
+    }
+    return s.joinIntoString (", ");
 }
 
 } // namespace tx::lic

@@ -2,53 +2,58 @@
 
 #include <atomic>
 #include <juce_events/juce_events.h>
-#include "kit_licencias/src/license.h"   // ThirdParty/kit_licencias (kit unificado, sin modificar)
+#include "TxLicence.h"   // Licencias/core: nucleo unico de TxSound Licencias v2
 
 namespace tx::lic
 {
 
 /**
-    Licencias TxSound: capa fina sobre el kit unificado de licencias
-    (ThirdParty/kit_licencias, ver su INTEGRACION.md). El kit es el UNICO sistema de la suite:
-    el ID del equipo, la verificacion (Ed25519, 2 de 3 huellas) y el almacen comun
-    %APPDATA%\TxSound\licencia.txt salen siempre de el, sin recalcular ni recortar nada aqui.
+    Licencia de un plugin TxSound (TxSound Licencias v2, ver Licencias/LEEME.md).
 
-    Cada plugin define su clase con el codigo de producto del kit y la usa con SharedResourcePointer:
+    Una instancia por plugin y proceso, compartida por todas sus instancias:
 
         struct StripLicence : tx::lic::Manager { StripLicence() : Manager ("strip") {} };
+        juce::SharedResourcePointer<StripLicence> licence;
 
-    checkLicense() hace E/S de disco: se llama al crear el gestor y cada 30 min desde el hilo de
-    mensajes; el procesado de audio solo lee isLicensed() (atomico).
+    Toda la E/S y la verificacion criptografica ocurren en el HILO DE MENSAJES (al crearse y
+    cuando cambia %APPDATA%\TxSound\licencias.txt, que se vigila cada 3 s con un stat barato,
+    o al cambiar de dia). El procesado de audio solo lee isLicensed(), un atomico.
+    Si otro plugin TxSound instala una licencia, esta instancia la ve en <= 3 s.
 */
-class Manager : private juce::Timer
+class Manager : public juce::ChangeBroadcaster, private juce::Timer
 {
 public:
     explicit Manager (const char* productCode);
     ~Manager() override;
 
-    bool isLicensed() const                  { return licensed.load(); }
-    bool isEnforcing() const                 { return true; }
-    const tx::LicenseInfo& getInfo() const   { return info; }   // solo desde el hilo de mensajes
+    /** Seguro desde el hilo de audio. */
+    bool isLicensed() const noexcept               { return licensed.load (std::memory_order_relaxed); }
 
-    /** ID completo del equipo tal como lo da el kit (35 caracteres, 6 grupos). Copiar ID copia esto. */
-    juce::String getMachineCode() const      { return code; }
+    // ---- solo hilo de mensajes ----
+    const txlic::Check& getCheck() const           { return check; }
+    int daysLeft() const                           { return check.daysLeft; }          // -1 = perpetua
+    bool expiresSoon() const                       { return check.ok() && check.daysLeft >= 0 && check.daysLeft <= 30; }
+    juce::String getMachineCode() const            { return machineCode; }              // "TX-XXXX-...-C", completo
+    juce::String summary() const;                                                       // linea corta de estado
+    juce::String holder() const                    { return juce::String::fromUTF8 (check.licence.holder.c_str()); }
+    juce::String productsText() const;
+    const juce::String& getProductId() const       { return productId; }
 
-    /** Verifica e instala una licencia (texto TXS1....). Devuelve false y rellena 'error' si no vale. */
+    /** Verifica y guarda en el almacen comun (texto pegado o contenido de un .txlic). */
     bool install (const juce::String& text, juce::String& error);
 
-    /** Vuelve a leer el almacen de licencias. */
+    /** Vuelve a leer el almacen y verificar. */
     void refresh();
 
-    /** Linea de estado corta del kit (UTF-8 ya convertido). */
-    juce::String summary() const;
-
-    const juce::String& getProductId() const { return productId; }
-
 private:
-    void timerCallback() override { refresh(); }
+    void timerCallback() override;
 
-    juce::String productId, code;
-    tx::LicenseInfo info;
+    juce::String productId, machineCode;
+    txlic::Machine machine;
+    txlic::Store store;
+    txlic::Check check;
+    int64_t lastStamp = -1;
+    int lastDay = 0;
     std::atomic<bool> licensed { false };
 };
 

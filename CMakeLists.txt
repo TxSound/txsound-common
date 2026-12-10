@@ -8,29 +8,25 @@
 # HelpLibrary lee BinaryData::es_json: cada plugin incrusta su propio Resources/help/es.json.
 
 add_library(txsound_common INTERFACE)
-# Carpetas de cabeceras (tambien para las pruebas sin interfaz de cada plugin)
+
+# Licencias: TxSound Licencias v2 (carpeta Licencias/, ver Licencias/LEEME.md). UNA sola definicion
+# del nucleo para plugins, app emisora y pruebas. Monocypher es C: el plugin debe declarar
+# project(... LANGUAGES C CXX).
+include(${CMAKE_CURRENT_LIST_DIR}/Licencias/TxLicencias.cmake)
+
 set(TXCOMMON_INCLUDE_DIRS
     ${CMAKE_CURRENT_LIST_DIR}/Source
-    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty
-    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher
+    ${TXLIC_INCLUDE_DIRS}
     CACHE INTERNAL "Cabeceras de txsound-common")
 target_include_directories(txsound_common INTERFACE ${TXCOMMON_INCLUDE_DIRS})
-
-# Licencias: kit unificado de TxSound (ThirdParty/kit_licencias, copiado SIN MODIFICAR; ver su
-# INTEGRACION.md). Monocypher es C: el plugin debe declarar project(... LANGUAGES C CXX).
-set(TXCOMMON_LICENCE_KIT_SOURCES
-    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/src/license.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher/monocypher.c
-    ${CMAKE_CURRENT_LIST_DIR}/ThirdParty/kit_licencias/third_party/monocypher/monocypher-ed25519.c
-    CACHE INTERNAL "Kit de licencias TxSound")
 if(WIN32)
-    target_link_libraries(txsound_common INTERFACE advapi32 shell32)
+    target_link_libraries(txsound_common INTERFACE advapi32 shell32 ole32)
 endif()
 
 set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/Loudness.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp
-    ${TXCOMMON_LICENCE_KIT_SOURCES}
+    ${TXLIC_CORE_SOURCES}
     ${CMAKE_CURRENT_LIST_DIR}/Source/doctor/PluginDoctor.cpp
     CACHE INTERNAL "Fuentes comunes sin interfaz (tambien para pruebas)")
 
@@ -46,5 +42,5 @@ set(TXCOMMON_UI_SOURCES
 
 target_sources(txsound_common INTERFACE ${TXCOMMON_DSP_SOURCES} ${TXCOMMON_UI_SOURCES})
 
-# La antigua herramienta TxLicencias (RSA, .txlic) queda retirada: las licencias se emiten
-# con el generador "TxSound Licencias" (kit unificado).
+# Las licencias se emiten con la app "TxSound Licencias" (Licencias/app), compilada desde este
+# mismo repositorio. Los sistemas anteriores (RSA/TxLicencias y kit TXS1) estan retirados.
