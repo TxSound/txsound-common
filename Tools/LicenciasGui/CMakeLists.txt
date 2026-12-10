@@ -26,8 +26,7 @@ juce_add_gui_app(TxSoundLicencias
 
 target_sources(TxSoundLicencias PRIVATE
     Main.cpp
-    ${COMMON}/Source/licensing/License.cpp
-    ${COMMON}/Source/ui/TXLookAndFeel.cpp)
+    ${COMMON}/Source/licensing/License.cpp)
 
 target_include_directories(TxSoundLicencias PRIVATE ${COMMON}/Source ${CMAKE_CURRENT_LIST_DIR})
 

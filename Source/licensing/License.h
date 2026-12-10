@@ -23,6 +23,7 @@ struct Info
     bool valid = false;
     juce::String error;
     juce::String product, name, email, type, issued;
+    juce::String expires;   // AAAA-MM-DD; vacio = perpetua (la linea 'caduca' solo se firma si existe)
     juce::StringArray machines;
 };
 

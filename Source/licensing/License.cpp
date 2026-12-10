@@ -44,6 +44,8 @@ juce::String canonicalBody (const Info& in)
       << "tipo=" << clean (in.type) << "\n"
       << "equipos=" << in.machines.joinIntoString (",") << "\n"
       << "emitida=" << clean (in.issued) << "\n";
+    if (in.expires.isNotEmpty())   // las licencias perpetuas conservan el formato original (compatibles con plugins anteriores)
+        s << "caduca=" << clean (in.expires) << "\n";
     return s;
 }
 
@@ -73,6 +75,7 @@ Info verify (const juce::String& text, const juce::String& publicKey, const juce
         else if (key == "email")    r.email = val;
         else if (key == "tipo")     r.type = val;
         else if (key == "emitida")  r.issued = val;
+        else if (key == "caduca")   r.expires = val;
         else if (key == "equipos")  { r.machines.addTokens (val, ",", ""); r.machines.trim(); r.machines.removeEmptyStrings(); }
         else if (key == "firma")    sig = val;
     }
@@ -88,6 +91,9 @@ Info verify (const juce::String& text, const juce::String& publicKey, const juce
     if (r.product != product) { r.error = "Esta licencia es de otro producto (" + r.product + ")."; return r; }
     if (r.machines.size() > maxMachines) { r.error = tx::T ("Licencia no válida (demasiados equipos)."); return r; }
     if (! r.machines.contains (thisMachine)) { r.error = tx::T ("Esta licencia no es para este equipo (código ") + thisMachine + ")"; return r; }
+
+    if (r.expires.isNotEmpty() && juce::Time::getCurrentTime().formatted ("%Y-%m-%d") > r.expires)
+    { r.error = tx::T ("La licencia caducó el ") + r.expires + "."; return r; }
 
     r.valid = true;
     return r;

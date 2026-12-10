@@ -16,15 +16,16 @@ struct Product { const char* label; const char* id; };
 inline const Product* products (int& n)
 {
     static const Product list[] = {
-        { "Channel Strip",              "channelstrip" },
-        { "FX (reverb, delay, chorus)", "fx"           },
-        { "Trigger",                    "trigger"      },
-        { "Pitch (afinación)",          "pitch"        },
-        { "DeNoise",                    "denoise"      },
-        { "Connect",                    "connect"      },
-        { "Ducker",                     "ducker"       },
-        { "Medidor de entrega",         "medidor"      },
-        { "MIDI",                       "midi"         },
+        { "Strip",    "channelstrip" },
+        { "FX",       "fx"           },
+        { "Trigger",  "trigger"      },
+        { "Pitch",    "pitch"        },
+        { "DeNoise",  "denoise"      },
+        { "Connect",  "connect"      },
+        { "Ducker",   "ducker"       },
+        { "Medidor",  "medidor"      },
+        { "MIDI",     "midi"         },
+        { "Smooth",   "smooth"       },
     };
     n = (int) (sizeof (list) / sizeof (list[0]));
     return list;
@@ -71,6 +72,7 @@ struct Request
     juce::StringArray productIds;
     juce::String name, email, type;
     juce::StringArray machines;               // ya normalizados, 1 o 2
+    int months = 0;                           // 0 = perpetua
     juce::File outFolder;
 };
 
@@ -88,6 +90,18 @@ inline juce::File licenceFileName (const juce::File& folder, const juce::String&
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-");
     if (who.isEmpty()) who = "licencia";
     return folder.getChildFile (who + " - " + product + ".txlic");
+}
+
+/** Fecha AAAA-MM-DD resultante de sumar 'months' meses a hoy (a fin de mes se ajusta al ultimo dia). */
+inline juce::String expiryAfter (int months, juce::Time now = juce::Time::getCurrentTime())
+{
+    if (months <= 0) return {};
+    const int idx = now.getYear() * 12 + now.getMonth() + months;
+    const int y = idx / 12, m = idx % 12;
+    static const int dm[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    const bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    const int dim = (m == 1 && leap) ? 29 : dm[m];
+    return juce::Time (y, m, juce::jmin (now.getDayOfMonth(), dim), 0, 0).formatted ("%Y-%m-%d");
 }
 
 /** Firma una licencia por producto, la comprueba con la clave publica y anota el registro. */
@@ -117,6 +131,7 @@ inline juce::Array<Issued> issue (const Request& rq)
         tx::lic::Info in;
         in.product = pid; in.name = rq.name.trim(); in.email = rq.email.trim(); in.type = rq.type.trim();
         in.machines = rq.machines;
+        in.expires = expiryAfter (rq.months);
         in.issued = juce::Time::getCurrentTime().formatted ("%Y-%m-%d");
 
         const auto text = tx::lic::sign (in, priv);
@@ -145,8 +160,8 @@ inline juce::Array<Issued> issue (const Request& rq)
         }
 
         if (! log.existsAsFile())
-            log.appendText (juce::String (juce::CharPointer_UTF8 ("\xEF\xBB\xBF")) + "fecha;producto;nombre;email;tipo;equipos;archivo\n");
-        log.appendText (in.issued + ";" + pid + ";" + in.name + ";" + in.email + ";" + in.type + ";"
+            log.appendText (juce::String (juce::CharPointer_UTF8 ("\xEF\xBB\xBF")) + "fecha;producto;nombre;email;tipo;caduca;equipos;archivo\n");
+        log.appendText (in.issued + ";" + pid + ";" + in.name + ";" + in.email + ";" + in.type + ";" + (in.expires.isEmpty() ? juce::String ("perpetua") : in.expires) + ";"
                         + in.machines.joinIntoString (",") + ";" + r.file.getFileName() + "\n");
         r.ok = true;
         out.add (r);

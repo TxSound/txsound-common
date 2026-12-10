@@ -80,7 +80,7 @@ private:
             const auto& i = lic.getInfo();
             title.setText (T ("Licencia activa"), juce::dontSendNotification);
             t << T ("A nombre de: ") << i.name << "\n" << T ("Tipo: ") << i.type << "\n"
-              << T ("Emitida: ") << i.issued << "\n" << T ("Equipos: ") << i.machines.joinIntoString (", ");
+              << T ("Emitida: ") << i.issued << (i.expires.isNotEmpty() ? T (" · Caduca: ") + i.expires : T (" · Perpetua")) << "\n" << T ("Equipos: ") << i.machines.joinIntoString (", ");
         }
         else
         {

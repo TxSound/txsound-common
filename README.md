@@ -59,6 +59,6 @@ Ejemplo completo: `Source/ui/StripDoctor.h` del Channel Strip (cadena completa o
 Pega el ID del equipo (botón «Copiar ID» de la ventana Licencia del plugin), elige producto, nombre y tipo
 y pulsa «Crear licencia». Comprueba la clave privada contra la clave pública que llevan los plugins,
 verifica cada licencia antes de guardarla y anota un registro (`licencias-emitidas.csv`) en la carpeta de salida.
-Opción «Todos los productos» = un archivo por producto. `--autotest` ejecuta la prueba sin interfaz.
+Validez 6/12/24 meses o perpetua (línea opcional `caduca=` en la licencia; las perpetuas conservan el formato original y las aceptan plugins anteriores; las que caducan exigen common con esta rama). «Equipos»: lista «Mis equipos» (equipos.csv junto al registro) y emisión para todos a la vez. `--autotest` ejecuta la prueba sin interfaz.
 Compilación: workflow `build-licencias.yml` (artefacto `TxSound-Licencias-Windows`).
 La herramienta de consola `TxLicencias` sigue disponible para claves (`claves`) y automatización.
