@@ -35,6 +35,7 @@ endif()
 
 set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/Loudness.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/dsp/LoudnessAnalyzer.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/licensing/License.cpp
     ${TXLIC_CORE_SOURCES}
     ${CMAKE_CURRENT_LIST_DIR}/Source/doctor/PluginDoctor.cpp

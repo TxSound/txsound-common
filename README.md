@@ -1,19 +1,15 @@
 # txsound-common
 
-Piezas compartidas por los plugins de TxSound (Channel Strip, FX, Trigger, Pitch, DeNoise, Connect).
+Piezas compartidas por los plugins de TxSound (Channel Strip, FX, Trigger, Pitch, DeNoise, Ducker, Smooth, Medidor de entrega, Connect, MIDI).
 
 | Carpeta | Contenido |
 | --- | --- |
-| `Source/ui` | Aspecto TxSound (`TXLookAndFeel`), VU de aguja, analizador por tercios, ayuda contextual (`HelpLibrary`), ventana de licencia, ventana «Sobre estos plugins» (`AboutWindow`) |
+| `Source/ui` | Aspecto TxSound (`TXLookAndFeel`), VU de aguja, analizador por tercios, ayuda contextual (`HelpLibrary`), pie y ventana de licencia, ventana «Sobre estos plugins» (`AboutWindow`) |
 | `Source/learn` | Base del botón «Aprender» (C++ puro, sin JUCE): captura en tiempo real y análisis (umbral/redisparo, RT60, tonalidad) |
+| `Source/dsp` | Biquad, medidor de sonoridad (LUFS), analizador de entrega (`LoudnessAnalyzer`: M/S/I, máximos, LRA Tech 3342, pico verdadero con excesos, integrada de diálogo e historial), detector de pico verdadero (`TruePeakDetector`), detector de voz (`SpeechDetector`), FIFO del analizador, demo común (`DemoGate`) |
+| `Source/licensing` | `tx::lic::Manager`: licencia del plugin sobre el núcleo de TxSound Licencias v2 |
+| `Licencias` | **TxSound Licencias v2**, sistema único de licencias de la suite: núcleo (verificación, ID de equipo, almacén), clave pública, app emisora, pruebas y CI. Ver [`Licencias/LEEME.md`](Licencias/LEEME.md) |
 | `Resources/help/es.json` | Textos comunes de la suite (`about_*`) |
-| `Source/dsp` | Biquad, medidor de sonoridad (LUFS), FIFO del analizador, ruido del modo demo |
-| `Source/licensing` | `tx::lic::Manager`: capa fina sobre el kit unificado de licencias |
-| `ThirdParty/kit_licencias` | **Kit unificado de licencias TxSound** (el mismo de TxSound Connect), copiado sin modificar: ID del equipo (3 huellas: MachineGuid, UUID SMBIOS, serie del volumen; vale con 2 de 3), verificación Ed25519, almacén común `%APPDATA%\TxSound\licencia.txt`. Ver su `INTEGRACION.md` |
-
-Las licencias se emiten con el generador **TxSound Licencias**. La antigua herramienta TxLicencias (RSA, `.txlic`) está retirada.
-Única diferencia con el kit original: en `installLicense` la variable local `out` se llama `store` (repetía el nombre del parámetro y MSVC no compila; mismo comportamiento).
-No se modifica el cálculo del ID ni se recorta: «Copiar ID» copia siempre `tx::machineId()` completo.
 
 ## Uso en un plugin
 
@@ -21,21 +17,20 @@ No se modifica el cálculo del ID ni se recorta: «Copiar ID» copia siempre `tx
 git submodule add https://github.com/TxSound/txsound-common common
 ```
 
-En el `CMakeLists.txt` del plugin:
+En el `CMakeLists.txt` del plugin (con `project(... LANGUAGES C CXX)`, `/utf-8` y runtime estático):
 
 ```cmake
 add_subdirectory(common)
 target_link_libraries(MiPlugin PRIVATE txsound_common ...)
 ```
 
-El proyecto del plugin debe declarar `project(... LANGUAGES C CXX)` (Monocypher es C).
-
-Cada plugin define su licencia con su **código de producto del kit** (minúsculas: `connect`, `strip`, `midi`…;
-los códigos nuevos se apuntan en el LEEME del generador):
+Licencia en 4 líneas (detalles en `Licencias/LEEME.md`):
 
 ```cpp
-struct StripLicence : tx::lic::Manager { StripLicence() : Manager ("strip") {} };
-juce::SharedResourcePointer<StripLicence> licence;   // el audio solo lee licence->isLicensed()
+struct MiLicence : tx::lic::Manager { MiLicence() : Manager ("fx") {} };   // código de producto fijo
+juce::SharedResourcePointer<MiLicence> licence;                               // procesador
+if (! licence->isLicensed()) demoGate.apply (buffer, numCh, getSampleRate()); // processBlock (atómico)
+tx::LicenceFooter footer { *proc.licence };                                   // editor, al fondo
 ```
 
 Y debe incrustar `Resources/help/es.json` con `juce_add_binary_data` (lo lee `HelpLibrary`).
