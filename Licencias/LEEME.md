@@ -164,6 +164,7 @@ Cada plugin: `build-windows.yml` (pluginval nivel 5). Se lanza con `gh workflow 
 - La protección es **disuasoria**: un binario se puede parchear. El objetivo es la gestión ordenada de licencias de plugins didácticos, no una protección anticopia fuerte.
 - Recargar el plugin reinicia la gracia de 10 min. Es intencionado (uso docente).
 - Si se cambian dos huellas a la vez (por ejemplo, placa base y reinstalación de Windows), hay que reemitir la licencia con el ID nuevo.
+- **Equipos clonados desde una misma imagen** (aulas, máquinas virtuales) comparten MachineGuid y serie del volumen, así que una licencia emitida para uno vale en todos los clones. Se ha visto en el CI: dos runners distintos dieron IDs con 2 huellas iguales. En un aula puede venir bien (basta una licencia por imagen); si no se quiere, hay que ejecutar `sysprep /generalize` al clonar.
 - No hay protección contra atrasar el reloj (el kit anterior la tenía y daba falsos positivos). Una licencia caducada vuelve a valer si se atrasa la fecha de Windows.
 - La demo antigua (`DemoNoise`, ruido periódico) se ha eliminado de common.
 - En la sesión no se pueden descargar los artefactos de Actions: cada build se revisa por el enlace del run.
