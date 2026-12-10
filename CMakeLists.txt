@@ -50,6 +50,7 @@ set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/SpectrumAnalyser.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/HelpLibrary.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/LicenceWindow.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ui/LicenceFooter.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/DoctorView.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AboutWindow.cpp
     CACHE INTERNAL "Fuentes comunes de interfaz")
