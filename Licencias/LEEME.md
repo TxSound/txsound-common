@@ -97,7 +97,7 @@ Requisitos de CMake: `project(... LANGUAGES C CXX)`, `/utf-8`, `CMAKE_MSVC_RUNTI
 Es un solo `.exe` sin instalación y sin dependencias del runtime de Visual C++. **Sus datos viven junto al .exe**:
 
 ```
-TxSound Licencias\                 (carpeta sincronizada con Google Drive en TXSOUNDMADRID y TXSOUND-PCRAMALES)
+TxSound Licencias\                 (en un USB que se usa en TXSOUNDMADRID y TXSOUND-PCRAMALES)
   TxSound Licencias.exe
   TxSound_clave_privada.txkey      clave privada CIFRADA
   equipos.json                     «Mis equipos»
@@ -119,8 +119,8 @@ Si la carpeta no admite escritura, los datos van a `%APPDATA%\TxSound Licencias`
 **Perder la clave privada obliga a recompilar todos los plugins con una clave nueva y a reemitir todas las licencias.** Plan:
 
 1. La clave se genera **una sola vez**, en la app, con «Crear clave nueva…». Se guarda **siempre cifrada** con Argon2id (64 MiB, 3 pasadas) y XChaCha20-Poly1305. La semilla nunca se escribe en claro en ningún sitio.
-2. **Copia 1**: la propia carpeta sincronizada con Drive, que ya está cifrada.
-3. **Copia 2**: un USB, con «Exportar copia cifrada…», que comprueba la copia byte a byte.
+2. **Copia 1**: la carpeta de la app en el USB (cifrada).
+3. **Copia 2**: otro soporte (disco de un PC o un segundo USB), con «Exportar copia cifrada…», que comprueba la copia byte a byte.
 4. **La contraseña** se guarda aparte (gestor de contraseñas y papel en casa). Sin ella las copias no sirven. Es el punto crítico.
 5. Revisión anual: abrir la copia del USB con «Abrir otra clave…» y comprobar que sale «Clave lista».
 6. **Nunca** se pega la clave privada ni la contraseña en un chat, un correo o el repositorio. La clave **pública** sí se puede compartir: es la que va en `TxPublicKey.h`.
