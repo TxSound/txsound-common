@@ -52,7 +52,8 @@ struct Machine
 {
     std::array<uint64_t, 3> part {};   // 40 bits cada una; 0 = huella no disponible
     int available() const;
-    bool operator== (const Machine&) const = default;
+    bool operator== (const Machine& o) const { return part == o.part; }   // C++17 (Connect)
+    bool operator!= (const Machine& o) const { return part != o.part; }
 };
 
 Machine currentMachine();                                    // equipo actual (Windows real; Linux para pruebas)

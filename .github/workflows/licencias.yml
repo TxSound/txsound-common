@@ -26,6 +26,15 @@ jobs:
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
 
+      - name: Nucleo en C++17 y MinGW-w64 (lo usa TxSound Connect, que no es JUCE)
+        run: |
+          sudo apt-get install -y -q g++-mingw-w64-x86-64-posix > /dev/null
+          I="-ILicencias -ILicencias/core -ILicencias/third_party/monocypher"
+          g++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only $I Licencias/core/TxLicence.cpp
+          x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -Wall -Wextra -Werror -c $I Licencias/core/TxLicence.cpp -o /tmp/txl.o
+          x86_64-w64-mingw32-gcc-posix -O2 -c $I Licencias/third_party/monocypher/monocypher.c -o /tmp/m1.o
+          x86_64-w64-mingw32-gcc-posix -O2 -c $I Licencias/third_party/monocypher/monocypher-ed25519.c -o /tmp/m2.o
+
   windows:
     name: App y pruebas (Windows, MSVC /MT)
     runs-on: windows-latest

@@ -333,10 +333,11 @@ static std::string machineGuid()
 
 static std::string smbiosUuid()
 {
-    const UINT sz = GetSystemFirmwareTable ('RSMB', 0, nullptr, 0);
+    constexpr DWORD kRSMB = 0x52534D42;   // 'RSMB' (sin constante multicaracter: MinGW avisa)
+    const UINT sz = GetSystemFirmwareTable (kRSMB, 0, nullptr, 0);
     if (sz < 8) return {};
     std::vector<uint8_t> b (sz);
-    if (GetSystemFirmwareTable ('RSMB', 0, b.data(), sz) != sz) return {};
+    if (GetSystemFirmwareTable (kRSMB, 0, b.data(), sz) != sz) return {};
     uint32_t len; std::memcpy (&len, b.data() + 4, 4);
     const uint8_t* p = b.data() + 8;
     const uint8_t* end = p + std::min<size_t> (len, sz - 8);
