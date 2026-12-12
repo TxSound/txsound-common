@@ -65,7 +65,7 @@ Un equipo coincide si coinciden **2 de las 3** huellas. Así sobrevive a **uno**
 | `ducker` | Ducker | txsound-ducker |
 | `smooth` | Smooth | txsound-smooth |
 | `entrega` | Medidor de entrega | txsound-loudness |
-| `connect` | Connect | (pendiente) |
+| `connect` | TxSound Connect (no JUCE: adaptador `src/license.*` sobre una copia de `Licencias/core` en `third_party/txlicencias`) | (sin repositorio todavía) |
 | `midi` | MIDI | (pendiente) |
 
 ## Almacén en el equipo del usuario
