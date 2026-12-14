@@ -67,6 +67,18 @@ Un equipo coincide si coinciden **2 de las 3** huellas. Así sobrevive a **uno**
 | `entrega` | Medidor de entrega | txsound-loudness |
 | `connect` | TxSound Connect (no JUCE: adaptador `src/license.*` sobre una copia de `Licencias/core` en `third_party/txlicencias`) | (sin repositorio todavía) |
 | `midi` | MIDI | (pendiente) |
+| `modulos` | Módulos sueltos del Channel Strip (los 10) | txsound-channel-strip |
+| `strip-pro` | Channel Strip Pro | txsound-channel-strip |
+| `fx-pro` | FX Pro | txsound-fx |
+| `trigger-pro` | Trigger Pro (las dos variantes) | txsound-trigger |
+| `pitch-pro` | Pitch Pro | txsound-pitch |
+| `denoise-pro` | DeNoise Pro | txsound-denoise |
+| `ducker-pro` | Ducker Pro | txsound-ducker |
+| `smooth-pro` | Smooth Pro | txsound-smooth |
+| `entrega-pro` | Medidor de entrega Pro | txsound-loudness |
+| `modulos-pro` | Módulos sueltos Pro | txsound-channel-strip |
+
+**Ediciones Pro y módulos sueltos (14 dic 2026).** Cada plugin se compila también en edición Pro (`TXSOUND_PRO=1`, ver `Source/TxEdition.h`): mismo DSP, análisis y Asistente, sin ayuda didáctica, sin modo alumno y con una ventana «Acerca de» en lugar de «Sobre estos plugins». Cada Pro tiene su código propio: la licencia educativa no abre la Pro ni al revés. Los módulos sueltos del Strip usan `modulos` / `modulos-pro`, no `strip`. **`prod=*` («Todos») abre también las Pro y los sueltos**, como cualquier plugin futuro. En la app, los códigos nuevos salen como casillas (5 por fila); hay que usar la app compilada desde esta versión de common o una posterior.
 
 ## Almacén en el equipo del usuario
 

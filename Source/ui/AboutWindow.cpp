@@ -1,6 +1,7 @@
 #include "AboutWindow.h"
 #include "TXLookAndFeel.h"
 #include "TxCommonData.h"
+#include "TxEdition.h"
 
 #if JUCE_WINDOWS
  #include <process.h>
@@ -38,14 +39,18 @@ namespace
     public:
         AboutComponent (const juce::String& productName, const juce::String& version)
         {
-            title.setText (commonText ("about_title"), juce::dontSendNotification);
+            // Edicion Pro: ventana de version, sin el texto de «plugins para aprender» ni la casilla
+            title.setText (kPro ? productName : commonText ("about_title"), juce::dontSendNotification);
             title.setFont (juce::FontOptions (21.0f, juce::Font::bold));
             title.setColour (juce::Label::textColourId, txui::accent);
             addAndMakeVisible (title);
 
             juce::String body;
-            for (auto& line : *commonText()["about_lines"].getArray())
-                body << (body.isEmpty() ? "" : "\n\n") << line.toString();
+            if (kPro)
+                body = commonText ("about_pro");
+            else
+                for (auto& line : *commonText()["about_lines"].getArray())
+                    body << (body.isEmpty() ? "" : "\n\n") << line.toString();
             text.setMultiLine (true);
             text.setReadOnly (true);
             text.setCaretVisible (false);
@@ -74,7 +79,8 @@ namespace
                 s->setValue (kHide, dontShow.getToggleState());
                 s->saveIfNeeded();
             };
-            addAndMakeVisible (dontShow);
+            if (! kPro)
+                addAndMakeVisible (dontShow);
 
             close.setButtonText (commonText ("about_close"));
             close.onClick = [this]
@@ -84,7 +90,7 @@ namespace
             };
             addAndMakeVisible (close);
 
-            setSize (600, 300);
+            setSize (600, kPro ? 220 : 300);
         }
 
         void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff1b1f24)); }
@@ -140,7 +146,7 @@ juce::DialogWindow* showAboutWindow (juce::Component& around, juce::LookAndFeel&
     content->setLookAndFeel (&lnf);
     juce::DialogWindow::LaunchOptions o;
     o.content.setOwned (content);
-    o.dialogTitle = productName + " · " + commonText ("about_window_title");
+    o.dialogTitle = productName + " · " + commonText (kPro ? "about_pro_window_title" : "about_window_title");
     o.dialogBackgroundColour = juce::Colour (0xff1b1f24);
     o.escapeKeyTriggersCloseButton = true;
     o.useNativeTitleBar = true;
@@ -165,7 +171,7 @@ AboutButton::AboutButton (const juce::String& productName, const juce::String& v
     : product (productName), version (v)
 {
     setButtonText ("i");
-    setTooltip (commonText ("about_button_tooltip"));
+    setTooltip (commonText (kPro ? "about_pro_button_tooltip" : "about_button_tooltip"));
     setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2a2f36));
     onClick = [this] { open(); };
 }
@@ -190,7 +196,7 @@ void AboutButton::open()
 void AboutButton::parentHierarchyChanged()
 {
     juce::TextButton::parentHierarchyChanged();
-    if (autoOpen && ! firstOpenScheduled && getParentComponent() != nullptr)
+    if (! kPro && autoOpen && ! firstOpenScheduled && getParentComponent() != nullptr)
         scheduleFirstOpen();
 }
 

@@ -122,6 +122,22 @@ static void testLicences()
     CHECK_STATUS (verify (tok, key.pub, "strip", portatil, today), Status::OtherMachine);
     CHECK_STATUS (verify (tok, key.pub, "pitch", madrid, today), Status::OtherProduct);
 
+    // ediciones Pro y modulos sueltos (14 dic 2026): codigos propios; la edicion educativa no abre la Pro
+    // ni al reves, y los sueltos no se abren con "strip"
+    for (const char* code : { "modulos", "modulos-pro", "strip-pro", "fx-pro", "trigger-pro", "pitch-pro",
+                              "denoise-pro", "ducker-pro", "smooth-pro", "entrega-pro" })
+        CHECK (isKnownProduct (code));
+    CHECK_STATUS (verify (tok, key.pub, "strip-pro", madrid, today), Status::OtherProduct);
+    CHECK_STATUS (verify (tok, key.pub, "modulos", madrid, today), Status::OtherProduct);
+    {
+        Licence pro = l; pro.serial = "PRO"; pro.products = { "strip-pro", "modulos-pro" };
+        const auto t = signLicence (pro, key);
+        CHECK_STATUS (verify (t, key.pub, "strip-pro", madrid, today), Status::Valid);
+        CHECK_STATUS (verify (t, key.pub, "modulos-pro", madrid, today), Status::Valid);
+        CHECK_STATUS (verify (t, key.pub, "strip", madrid, today), Status::OtherProduct);
+        CHECK_STATUS (verify (t, key.pub, "modulos", madrid, today), Status::OtherProduct);
+    }
+
     // tolerancia: 2 de 3 huellas (reinstalar Windows cambia MachineGuid y nada mas)
     CHECK_STATUS (verify (tok, key.pub, "strip", machine ("guid-NUEVO", "uuid-madrid", "AAAA0001"), today), Status::Valid);
     CHECK_STATUS (verify (tok, key.pub, "strip", machine ("guid-madrid", "uuid-NUEVA", "AAAA0001"), today), Status::Valid);
@@ -147,6 +163,8 @@ static void testLicences()
         const auto r = verify (t, key.pub, "midi", portatil, today + 10000);
         CHECK_STATUS (r, Status::Valid);
         CHECK (r.daysLeft == -1);
+        CHECK_STATUS (verify (t, key.pub, "strip-pro", portatil, today), Status::Valid);   // "*" abre tambien las Pro
+        CHECK_STATUS (verify (t, key.pub, "modulos-pro", portatil, today), Status::Valid);
     }
 
     // "Comprobar" de la app: solo firma y caducidad, sin producto ni equipo

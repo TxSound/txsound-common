@@ -346,7 +346,7 @@ public:
         updateIdHint();
         refreshKeyStatus();
         refreshLast();
-        setSize (660, 880);
+        setSize (660, 964);
     }
 
     ~MainComponent() override { setLookAndFeel (nullptr); }
@@ -416,12 +416,12 @@ public:
             for (auto* b : validBtns) { b->setBounds (row.removeFromLeft (w)); row.removeFromLeft (8); }
         }
         r.removeFromTop (14);
-        {   // plugins: 4 por fila, "Todos" el ultimo
+        {   // plugins: 5 por fila, "Todos" el ultimo
             lProd.setBounds (r.removeFromTop (20));
             Array<Component*> all;
             for (auto* b : prodBtns) all.add (b);
             all.add (&allBtn);
-            const int perRow = 4, w = (r.getWidth() - (perRow - 1) * 8) / perRow;
+            const int perRow = 5, w = (r.getWidth() - (perRow - 1) * 8) / perRow;
             for (int i = 0; i < all.size(); i += perRow)
             {
                 auto row = r.removeFromTop (34);

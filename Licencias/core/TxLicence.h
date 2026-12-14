@@ -43,6 +43,17 @@ inline constexpr Product kProducts[] = {
     { "entrega", "Medidor de entrega" },
     { "connect", "Connect" },
     { "midi",    "MIDI" },
+    // 14 dic 2026: modulos sueltos del Channel Strip y ediciones Pro (sin la capa didactica)
+    { "modulos",     "Módulos Strip" },
+    { "strip-pro",   "Strip Pro" },
+    { "fx-pro",      "FX Pro" },
+    { "trigger-pro", "Trigger Pro" },
+    { "pitch-pro",   "Pitch Pro" },
+    { "denoise-pro", "DeNoise Pro" },
+    { "ducker-pro",  "Ducker Pro" },
+    { "smooth-pro",  "Smooth Pro" },
+    { "entrega-pro", "Entrega Pro" },
+    { "modulos-pro", "Módulos Pro" },
 };
 const char* productName (std::string_view code);   // nullptr si el codigo no existe
 bool isKnownProduct (std::string_view code);
