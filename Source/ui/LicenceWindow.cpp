@@ -6,34 +6,43 @@ namespace tx
 {
 namespace
 {
-class LicenceComponent : public juce::Component
+class LicenceComponent : public juce::Component, private juce::ChangeListener
 {
 public:
     LicenceComponent (lic::Manager& m, std::function<void()> changed) : lic (m), onChanged (std::move (changed))
     {
         title.setFont (juce::FontOptions (20.0f, juce::Font::bold));
-        title.setColour (juce::Label::textColourId, txui::accent);
         addAndMakeVisible (title);
 
-        codeLabel.setText (T ("Código de este equipo"), juce::dontSendNotification);
+        codeLabel.setText (T ("ID de este equipo"), juce::dontSendNotification);
         codeLabel.setColour (juce::Label::textColourId, txui::dim);
         addAndMakeVisible (codeLabel);
-        code.setText (lic.getMachineCode(), juce::dontSendNotification);
-        code.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
-        code.setColour (juce::Label::textColourId, juce::Colours::white);
+
+        code.setReadOnly (true);
+        code.setCaretVisible (false);
+        code.setJustification (juce::Justification::centredLeft);
+        code.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff111418));
+        code.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff2a2f36));
+        code.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+        code.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 17.0f, juce::Font::bold));
+        code.setText (lic.getMachineCode(), false);
         addAndMakeVisible (code);
 
-        copy.setButtonText ("Copiar");
-        copy.onClick = [this] { juce::SystemClipboard::copyTextToClipboard (lic.getMachineCode()); };
+        copy.setButtonText ("Copiar ID");
+        copy.onClick = [this]
+        {
+            juce::SystemClipboard::copyTextToClipboard (lic.getMachineCode());
+            refresh (T ("ID copiado al portapapeles."));
+        };
         addAndMakeVisible (copy);
-
-        load.setButtonText (T ("Cargar archivo de licencia…"));
-        load.onClick = [this] { chooseFile(); };
-        addAndMakeVisible (load);
 
         paste.setButtonText (T ("Pegar licencia"));
         paste.onClick = [this] { apply (juce::SystemClipboard::getTextFromClipboard()); };
         addAndMakeVisible (paste);
+
+        load.setButtonText (T ("Cargar archivo .txlic…"));
+        load.onClick = [this] { chooseFile(); };
+        addAndMakeVisible (load);
 
         info.setMultiLine (true);
         info.setReadOnly (true);
@@ -42,9 +51,14 @@ public:
         info.setColour (juce::TextEditor::textColourId, txui::text);
         info.setFont (juce::FontOptions (14.0f));
         addAndMakeVisible (info);
+
+        lic.addChangeListener (this);
+        lic.refresh();
         refresh();
-        setSize (520, 360);
+        setSize (620, 380);
     }
+
+    ~LicenceComponent() override { lic.removeChangeListener (this); }
 
     void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff1b1f24)); }
 
@@ -55,70 +69,78 @@ public:
         r.removeFromTop (8);
         codeLabel.setBounds (r.removeFromTop (18));
         auto line = r.removeFromTop (36);
-        copy.setBounds (line.removeFromRight (90).reduced (0, 4));
+        copy.setBounds (line.removeFromRight (100).reduced (0, 4));
+        line.removeFromRight (8);
         code.setBounds (line);
         r.removeFromTop (10);
         auto buttons = r.removeFromBottom (34);
-        load.setBounds (buttons.removeFromLeft (240));
+        paste.setBounds (buttons.removeFromLeft (160));
         buttons.removeFromLeft (10);
-        paste.setBounds (buttons.removeFromLeft (150));
+        load.setBounds (buttons.removeFromLeft (210));
         r.removeFromBottom (10);
         info.setBounds (r);
     }
 
 private:
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+
     void refresh (const juce::String& extra = {})
     {
+        const auto& c = lic.getCheck();
         juce::String t;
-        if (! lic.isEnforcing())
+        if (lic.isLicensed())
         {
-            title.setText (T ("Versión completa"), juce::dontSendNotification);
-            t << T ("Esta compilación no exige licencia.");
-        }
-        else if (lic.getInfo().valid)
-        {
-            const auto& i = lic.getInfo();
             title.setText (T ("Licencia activa"), juce::dontSendNotification);
-            t << T ("A nombre de: ") << i.name << "\n" << T ("Tipo: ") << i.type << "\n"
-              << T ("Emitida: ") << i.issued << "\n" << T ("Equipos: ") << i.machines.joinIntoString (", ");
+            title.setColour (juce::Label::textColourId, txui::accent);
+            t << T ("Titular: ") << lic.holder() << "\n"
+              << T ("Validez: ") << (c.licence.expires == txlic::kNever ? T ("perpetua")
+                                    : T ("hasta el ") + juce::String::fromUTF8 (txlic::formatDateEs (c.licence.expires).c_str())
+                                      + T (" (quedan ") + juce::String (c.daysLeft) + T (" días)")) << "\n"
+              << T ("Plugins incluidos: ") << lic.productsText() << "\n"
+              << T ("Número de serie: ") << juce::String::fromUTF8 (c.licence.serial.c_str());
+            if (lic.expiresSoon())
+                t << "\n\n" << T ("Atención: la licencia caduca pronto. Pide la renovación con el mismo ID.");
         }
         else
         {
-            title.setText (T ("Modo demo"), juce::dontSendNotification);
-            t << T ("Sin licencia, el plugin funciona completo pero mete un ruido cada 10 segundos.\n\n"
-                    "Para activarlo: copia el código de este equipo y envíaselo a TxSound (si vas a usarlo en dos equipos, "
-                    "envía los dos códigos). Recibirás un archivo .txlic: cárgalo con el botón de abajo o copia su texto y pulsa «Pegar licencia».");
-            if (lic.getInfo().error.isNotEmpty())
-                t << "\n\n" << T ("Licencia instalada no válida: ") << lic.getInfo().error;
+            title.setText (T ("MODO DEMO"), juce::dontSendNotification);
+            title.setColour (juce::Label::textColourId, txui::hot);
+            if (c.status != txlic::Status::None) t << lic.summary() << "\n\n";
+            t << T ("Sin licencia, el plugin funciona completo durante 10 minutos de señal cada vez que se carga; "
+                    "después deja 1 segundo de silencio cada minuto.\n\n"
+                    "Para activarlo: pulsa «Copiar ID» y envíaselo a TxSound. Recibirás una licencia "
+                    "(un texto que empieza por TXL2. o un archivo .txlic): cópiala y pulsa «Pegar licencia», "
+                    "o cárgala con el archivo. Una misma licencia sirve para todos los plugins TxSound que incluya.");
         }
         if (extra.isNotEmpty()) t << "\n\n" << extra;
         info.setText (t, false);
-        load.setVisible (lic.isEnforcing());
-        paste.setVisible (lic.isEnforcing());
     }
 
     void apply (const juce::String& text)
     {
-        const auto r = lic.install (text);
-        refresh (r.valid ? T ("Licencia instalada correctamente.") : T ("No se ha podido instalar: ") + r.error);
+        juce::String err;
+        const bool ok = lic.install (text, err);
+        refresh (ok ? T ("Licencia instalada correctamente.") : T ("No se ha podido instalar: ") + err);
         if (onChanged) onChanged();
     }
 
     void chooseFile()
     {
-        chooser = std::make_unique<juce::FileChooser> (T ("Archivo de licencia TxSound"), juce::File(), "*.txlic");
+        chooser = std::make_unique<juce::FileChooser> (T ("Licencia TxSound"), juce::File(), "*.txlic;*.txt");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-            [this] (const juce::FileChooser& fc)
+            [safe = juce::Component::SafePointer<LicenceComponent> (this)] (const juce::FileChooser& fc)
             {
+                if (safe == nullptr) return;
                 const auto f = fc.getResult();
-                if (f.existsAsFile()) apply (f.loadFileAsString());
+                if (f.existsAsFile()) safe->apply (f.loadFileAsString());
             });
     }
 
     lic::Manager& lic;
     std::function<void()> onChanged;
-    juce::Label title, codeLabel, code;
-    juce::TextButton copy, load, paste;
+    juce::Label title, codeLabel;
+    juce::TextEditor code;
+    juce::TextButton copy, paste, load;
     juce::TextEditor info;
     std::unique_ptr<juce::FileChooser> chooser;
 };
@@ -127,9 +149,12 @@ private:
 void styleLicenceButton (juce::TextButton& b, const lic::Manager& manager)
 {
     const bool demo = ! manager.isLicensed();
-    b.setButtonText (demo ? T ("DEMO · Activar") : T ("Licencia"));
-    b.setColour (juce::TextButton::buttonColourId, demo ? txui::hot : juce::Colour (0xff2a2f36));
-    b.setColour (juce::TextButton::buttonOnColourId, demo ? txui::hot : juce::Colour (0xff2a2f36));
+    const bool soon = manager.expiresSoon();
+    b.setButtonText (demo ? T ("DEMO · Activar")
+                          : (soon ? T ("Licencia · ") + juce::String (manager.daysLeft()) + " d" : T ("Licencia")));
+    const auto col = (demo || soon) ? txui::hot : juce::Colour (0xff2a2f36);
+    b.setColour (juce::TextButton::buttonColourId, col);
+    b.setColour (juce::TextButton::buttonOnColourId, col);
 }
 
 void showLicenceWindow (juce::Component& around, juce::LookAndFeel& lnf, lic::Manager& manager,
