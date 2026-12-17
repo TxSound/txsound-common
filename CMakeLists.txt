@@ -50,6 +50,7 @@ set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/LicenceFooter.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/DoctorView.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AboutWindow.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ui/Logo.cpp
     CACHE INTERNAL "Fuentes comunes de interfaz")
 
 # Base de analisis del boton «Aprender» (C++ puro: vale tambien para las pruebas sin JUCE)
@@ -61,7 +62,9 @@ if(COMMAND juce_add_binary_data)
     juce_add_binary_data(txsound_common_text
         NAMESPACE TxCommonData
         HEADER_NAME TxCommonData.h
-        SOURCES ${CMAKE_CURRENT_LIST_DIR}/Resources/help/es.json)
+        SOURCES ${CMAKE_CURRENT_LIST_DIR}/Resources/help/es.json
+            ${CMAKE_CURRENT_LIST_DIR}/Resources/logo/TxSound-logo-blanco.svg
+            ${CMAKE_CURRENT_LIST_DIR}/Resources/logo/TxSound-logo-negro.svg)
     target_link_libraries(txsound_common INTERFACE txsound_common_text)
     target_sources(txsound_common INTERFACE ${TXCOMMON_DSP_SOURCES} ${TXCOMMON_UI_SOURCES} ${TXCOMMON_LEARN_SOURCES})
 endif()

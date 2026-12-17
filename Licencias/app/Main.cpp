@@ -22,6 +22,7 @@
 #include "TxIssuer.h"
 #include "TxLicence.h"
 #include "TxPublicKey.h"
+#include "Logo.h"
 
 using namespace juce;
 
@@ -349,6 +350,8 @@ public:
         setSize (660, 964);
     }
 
+    tx::Logo logo;
+
     ~MainComponent() override { setLookAndFeel (nullptr); }
 
     void paint (Graphics& g) override
@@ -356,14 +359,8 @@ public:
         g.setGradientFill (ColourGradient (bg2, 0, 0, bg1, (float) getWidth(), (float) getHeight(), false));
         g.fillAll();
 
-        auto logo = Rectangle<float> (32, 22, 58, 58);
-        g.setColour (Colour (0xff05080f));
-        g.fillEllipse (logo);
-        g.setGradientFill (ColourGradient (blue1, logo.getX(), logo.getY(), blue2, logo.getRight(), logo.getBottom(), false));
-        g.drawEllipse (logo.reduced (1.5f), 2.5f);
+        logo.draw (g, { 32.0f, 22.0f, 58.0f, 58.0f });
         g.setColour (txt);
-        g.setFont (FontOptions (20.0f, Font::bold));
-        g.drawText ("TX", logo.toNearestInt(), Justification::centred);
 
         g.setFont (FontOptions (25.0f, Font::bold));
         g.drawText ("TxSound Licencias", 104, 24, 340, 32, Justification::centredLeft);

@@ -34,9 +34,15 @@ if(TXLIC_APP)
     juce_add_gui_app(TxSoundLicencias
         PRODUCT_NAME "TxSound Licencias"
         COMPANY_NAME "TxSound"
+        ICON_BIG ${CMAKE_CURRENT_LIST_DIR}/../Resources/logo/icono-512.png
+        ICON_SMALL ${CMAKE_CURRENT_LIST_DIR}/../Resources/logo/icono-48.png
         VERSION ${PROJECT_VERSION})
 
-    target_sources(TxSoundLicencias PRIVATE app/Main.cpp)
+    juce_add_binary_data(TxLicenciasLogo NAMESPACE TxCommonData HEADER_NAME TxCommonData.h
+        SOURCES ${CMAKE_CURRENT_LIST_DIR}/../Resources/logo/TxSound-logo-blanco.svg
+                ${CMAKE_CURRENT_LIST_DIR}/../Resources/logo/TxSound-logo-negro.svg)
+    target_sources(TxSoundLicencias PRIVATE app/Main.cpp ../Source/ui/Logo.cpp)
+    target_include_directories(TxSoundLicencias PRIVATE ../Source/ui)
     target_compile_definitions(TxSoundLicencias PRIVATE
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
@@ -47,6 +53,7 @@ if(TXLIC_APP)
     target_link_libraries(TxSoundLicencias
         PRIVATE
             txlicence_issuer
+            TxLicenciasLogo
             juce::juce_gui_basics
             juce::juce_data_structures
         PUBLIC
