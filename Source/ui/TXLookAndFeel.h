@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-/** Paleta y aspecto de TX Sound: hardware moderno con relieve (estilo B). */
+/** Paleta y aspecto de TxSound: hardware moderno con relieve (estilo B). */
 namespace txui
 {
     const juce::Colour bgTop       { 0xff1b1e23 };

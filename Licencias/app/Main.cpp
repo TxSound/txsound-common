@@ -366,7 +366,7 @@ public:
         g.drawText ("TX", logo.toNearestInt(), Justification::centred);
 
         g.setFont (FontOptions (25.0f, Font::bold));
-        g.drawText ("TXSOUND LICENCIAS", 104, 24, 340, 32, Justification::centredLeft);
+        g.drawText ("TxSound Licencias", 104, 24, 340, 32, Justification::centredLeft);
         g.setColour (dim);
         g.setFont (FontOptions (13.5f));
         g.drawText (T ("Licencias de la suite de plugins TxSound · formato v2"), 104, 54, 360, 20, Justification::centredLeft);

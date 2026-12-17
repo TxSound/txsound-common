@@ -98,7 +98,7 @@ void NeedleVu::paint (juce::Graphics& g)
     g.drawText ("VU", Rectangle<float> (f.getX(), f.getBottom() - 54.0f, f.getWidth(), 26.0f), Justification::centred);
     g.setFont (FontOptions (8.0f));
     g.setColour (ink.withAlpha (0.75f));
-    g.drawText ("TX SOUND", Rectangle<float> (f.getX() + 8.0f, f.getY() + 5.0f, 80.0f, 10.0f), Justification::centredLeft);
+    g.drawText ("TxSound", Rectangle<float> (f.getX() + 8.0f, f.getY() + 5.0f, 80.0f, 10.0f), Justification::centredLeft);
     g.setFont (FontOptions (11.0f, Font::bold));
     g.drawText (label, Rectangle<float> (f.getX() + 8.0f, f.getBottom() - 18.0f, 30.0f, 14.0f), Justification::centredLeft);
 
