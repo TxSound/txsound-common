@@ -29,7 +29,7 @@ static juce::AudioProcessorParameter* param (juce::AudioProcessor& p, const juce
 }
 
 /** Ruido rosado a -20 dB; devuelve salida - entrada en dB de los ultimos 2 s (corto: la demo no silencia hasta los 10 minutos). */
-static float medir (juce::AudioPluginInstance& p, double segundos)
+static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = false)
 {
     const int canales = juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2), n = 512;
     juce::AudioBuffer<float> b (canales, n);
@@ -48,9 +48,9 @@ static float medir (juce::AudioPluginInstance& p, double segundos)
                 b.setSample (c, i, z[c] * 1.0f);
             }
         const bool mide = k > bloques - (int) (2 * 48000 / n);
-        if (mide) in += std::pow (b.getRMSLevel (0, 0, n), 2.0);
+        if (mide) in = pico ? juce::jmax (in, std::pow ((double) b.getMagnitude (0, n), 2.0)) : in + std::pow (b.getRMSLevel (0, 0, n), 2.0);
         p.processBlock (b, m);
-        if (mide) out += std::pow (b.getRMSLevel (0, 0, n), 2.0);
+        if (mide) out = pico ? juce::jmax (out, std::pow ((double) b.getMagnitude (0, n), 2.0)) : out + std::pow (b.getRMSLevel (0, 0, n), 2.0);
         if (k % 50 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
     }
     return (float) (10.0 * std::log10 ((out + 1e-20) / (in + 1e-20)));
@@ -91,7 +91,7 @@ int main (int argc, char* argv[])
         for (int i = 0; i < 3; ++i)
         {
             modo->setValueNotifyingHost ((float) i / 2.0f);
-            const float con = medir (*p, 9.0);
+            const float con = medir (*p, 9.0, i == 0);
             ver (std::abs (con) < (i == 0 ? 2.0f : 0.7f), juce::String ("compensada por ") + modo->getText (modo->getValue(), 20) + " [" + juce::String (con, 2) + " dB]");
         }
     }
