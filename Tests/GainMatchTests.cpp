@@ -93,6 +93,21 @@ int main()
         run (g, x, sr, 0, true, GainMatch::rms, [] (float v) { return v * 0.01f; });
         check (g.getGainDb() <= 24.01f, "nunca mas de 24 dB", g.getGainDb());
 
+        // Escuchar «lo que se quita» un rato no estropea lo aprendido, y mientras tanto no corrige
+        run (g, x, sr, 0, true, GainMatch::rms, [] (float v) { return v * 2.0f; });
+        {
+            Signal a (x.begin(), x.begin() + (long) sr), b (a);
+            const float* in[] { a.data() }; float* out[] { b.data() };
+            for (auto& v : b) v *= 0.01f;
+            g.measureInput (in, 1, (int) a.size());
+            g.process (out, 1, (int) b.size(), true, GainMatch::rms, true);
+            check (std::abs (b.back() - a.back() * 0.01f) < 1.0e-6f && g.getGainDb() == 0.0f, "escuchando otra cosa, no corrige");
+            for (size_t i = 0; i < a.size(); ++i) b[i] = a[i] * 2.0f;
+            g.measureInput (in, 1, (int) a.size());
+            g.process (out, 1, (int) b.size(), true, GainMatch::rms);
+            check (std::abs (g.getGainDb() + 6.02f) < 0.1, "y al volver sigue donde estaba", g.getGainDb());
+        }
+
         g.prepare (sr, 1, 64);
         float bad[] { NAN, INFINITY, 0.1f }; float* p[] { bad };
         g.measureInput (p, 1, 3); g.process (p, 1, 3, true, 1);

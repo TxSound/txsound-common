@@ -6,7 +6,7 @@ Piezas compartidas por los plugins de TxSound (Channel Strip, FX, Trigger, Pitch
 | --- | --- |
 | `Source/ui` | Aspecto TxSound (`TXLookAndFeel`), VU de aguja, analizador por tercios, ayuda contextual (`HelpLibrary`), pie y ventana de licencia, ventana «Sobre estos plugins» (`AboutWindow`) |
 | `Source/learn` | Base del botón «Aprender» (C++ puro, sin JUCE): captura en tiempo real y análisis (umbral/redisparo, RT60, tonalidad) |
-| `Source/dsp` | Biquad, medidor de sonoridad (LUFS), analizador de entrega (`LoudnessAnalyzer`: M/S/I, máximos, LRA Tech 3342, pico verdadero con excesos, integrada de diálogo e historial), detector de pico verdadero (`TruePeakDetector`), detector de voz (`SpeechDetector`), FIFO del analizador, demo común (`DemoGate`) |
+| `Source/dsp` | Biquad, compensación de ganancia (`GainMatch`: Pico, RMS o LUFS, con `ui/GainMatchBar` en el pie de todos los plugins), medidor de sonoridad (LUFS), analizador de entrega (`LoudnessAnalyzer`: M/S/I, máximos, LRA Tech 3342, pico verdadero con excesos, integrada de diálogo e historial), detector de pico verdadero (`TruePeakDetector`), detector de voz (`SpeechDetector`), FIFO del analizador, demo común (`DemoGate`) |
 | `Source/licensing` | `tx::lic::Manager`: licencia del plugin sobre el núcleo de TxSound Licencias v2 |
 | `Licencias` | **TxSound Licencias v2**, sistema único de licencias de la suite: núcleo (verificación, ID de equipo, almacén), clave pública, app emisora, pruebas y CI. Ver [`Licencias/LEEME.md`](Licencias/LEEME.md) |
 | `Resources/help/es.json` | Textos comunes de la suite (`about_*`) |

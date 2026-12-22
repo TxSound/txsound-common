@@ -70,8 +70,11 @@ public:
             }
     }
 
-    void process (float* const* x, int nc, int n, bool enabled, int mode)
+    /** listening: suena otra cosa que la salida normal (lo que se quita, un solo, el modo envio): no mide ni corrige, y al
+        volver sigue con lo que ya sabia. */
+    void process (float* const* x, int nc, int n, bool enabled, int mode, bool listening = false)
     {
+        enabled = enabled && ! listening;
         const int c = std::min (nc, channels);
         if (mode != lastMode) { lastMode = mode; updateTarget(); }
 
@@ -84,9 +87,9 @@ public:
                 const Cell o = out.take();
                 if (read < written)
                 {
-                    push ({ delay[(size_t) (read % (int64_t) delay.size())], o });
+                    const Cell& e = delay[(size_t) (read % (int64_t) delay.size())];
                     ++read;
-                    updateTarget();
+                    if (! listening) { push ({ e, o }); updateTarget(); }
                 }
             }
 
