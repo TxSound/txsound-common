@@ -76,6 +76,10 @@ if(TXCOMMON_BUILD_TESTS)
     target_include_directories(TxCommonLearnTests PRIVATE ${CMAKE_CURRENT_LIST_DIR}/Source)
     target_compile_features(TxCommonLearnTests PRIVATE cxx_std_17)
     add_test(NAME TxCommonLearnTests COMMAND TxCommonLearnTests)
+    add_executable(TxCommonGainMatchTests ${CMAKE_CURRENT_LIST_DIR}/Tests/GainMatchTests.cpp)
+    target_include_directories(TxCommonGainMatchTests PRIVATE ${CMAKE_CURRENT_LIST_DIR}/Source)
+    target_compile_features(TxCommonGainMatchTests PRIVATE cxx_std_17)
+    add_test(NAME TxCommonGainMatchTests COMMAND TxCommonGainMatchTests)
 endif()
 
 # Las licencias se emiten con la app "TxSound Licencias" (Licencias/app), compilada desde este
