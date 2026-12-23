@@ -19,6 +19,8 @@ namespace tx
 
     Compara ventanas de unos 3 s, por tramos de 10 ms y con la entrada retrasada lo mismo que el plugin. Con silencio o muy
     por debajo del nivel del programa no mide: la ganancia se queda quieta, sin subir el ruido de las pausas ni las colas.
+    Tambien lleva el bypass del plugin (setBypass): al final suena la entrada tal cual, retrasada lo mismo que el plugin y con un
+    fundido de 10 ms. El plugin sigue trabajando por dentro, asi que al volver no hay que esperar a nada.
     Medida la salida ANTES de compensar: no se realimenta. Corrige como mucho 24 dB. No reserva memoria en el hilo de audio.
 */
 class GainMatch
@@ -26,6 +28,10 @@ class GainMatch
 public:
     enum Mode { peak = 0, rms = 1, lufs = 2 };
     static constexpr float maxDb = 24.0f;
+    static constexpr int maxBlock = 32768;          // con bloques mayores no hay bypass, pero nada se rompe
+
+    /** El parametro «Bypass» del plugin (> 0,5: activado). Antes de prepare(). */
+    void setBypass (const std::atomic<float>* p)    { bypass = p; }
 
     void prepare (double sampleRate, int numChannels, int latencySamples)
     {
@@ -43,6 +49,9 @@ public:
         }
         window.assign ((size_t) windowCells, {});
         gainStep = 1.0 - std::exp (-1.0 / (0.05 * sr));     // el cambio de ganancia, suave (50 ms)
+        dryLength = latency + maxBlock;
+        dry.assign ((size_t) dryLength * (size_t) channels, 0.0f);
+        fadeStep = (float) (1.0 / (0.01 * sr));
         reset();
     }
 
@@ -52,6 +61,9 @@ public:
         out.reset();
         // La salida va retrasada: su primer tramo empieza donde empieza el de la entrada
         skip = latency;
+        std::fill (dry.begin(), dry.end(), 0.0f);
+        dryAt = pending = 0;
+        fade = wantsBypass() ? 1.0f : 0.0f;
         written = read = 0;
         std::fill (window.begin(), window.end(), Pair {});
         windowPos = windowFill = 0;
@@ -62,6 +74,16 @@ public:
 
     void measureInput (const float* const* x, int nc, int n)
     {
+        pending = n <= maxBlock ? n : 0;
+        for (int ch = 0; ch < std::min (nc, channels) && pending > 0; ++ch)
+        {
+            auto* d = dry.data() + (size_t) ch * (size_t) dryLength;
+            const int first = std::min (n, dryLength - dryAt);
+            std::copy (x[ch], x[ch] + first, d + dryAt);
+            std::copy (x[ch] + first, x[ch] + n, d);
+        }
+        if (pending > 0) dryAt = (dryAt + n) % dryLength;
+
         for (int i = 0; i < n; ++i)
             if (in.add (x, std::min (nc, channels), i, cellLength))
             {
@@ -107,7 +129,10 @@ public:
                 for (int ch = 0; ch < nc; ++ch) x[ch][i] = (float) (x[ch][i] * gain);
         }
         shownDb.store (enabled ? (float) (20.0 * std::log10 (std::max (1.0e-6, gain))) : 0.0f, std::memory_order_relaxed);
+        applyBypass (x, c, n);
     }
+
+    bool isBypassed() const         { return wantsBypass(); }
 
     // ---- comparar A y B con el nivel igualado (tx::ABCompare; hilo de mensajes) ----
     /** Han cambiado los ajustes: olvida lo medido y vuelve a medir (la compensacion se queda donde estaba hasta saber mas). */
@@ -122,6 +147,35 @@ public:
     float getGainDb() const { return shownDb.load (std::memory_order_relaxed); }
 
 private:
+    bool wantsBypass() const        { return bypass != nullptr && bypass->load (std::memory_order_relaxed) > 0.5f; }
+
+    /** La entrada, en su sitio, en lugar de la salida. Con el bypass quitado no toca nada. */
+    void applyBypass (float* const* x, int nc, int n)
+    {
+        const float wanted = wantsBypass() ? 1.0f : 0.0f;
+        if (pending != n || dryLength <= 0) { fade = wanted; return; }
+        if (fade == 0.0f && wanted == 0.0f) return;
+
+        int from = dryAt - n - latency;
+        while (from < 0) from += dryLength;
+
+        for (int i = 0; i < n; ++i)
+        {
+            fade = wanted > fade ? std::min (wanted, fade + fadeStep) : std::max (wanted, fade - fadeStep);
+            for (int ch = 0; ch < nc; ++ch)
+            {
+                const float d = dry[(size_t) ch * (size_t) dryLength + (size_t) from];
+                x[ch][i] = fade >= 1.0f ? d : x[ch][i] + fade * (d - x[ch][i]);
+            }
+            if (++from == dryLength) from = 0;
+        }
+    }
+
+    const std::atomic<float>* bypass = nullptr;
+    std::vector<float> dry;                             // la entrada de cada canal, seguida
+    int dryLength = 0, dryAt = 0, pending = 0;
+    float fade = 0.0f, fadeStep = 0.002f;
+
     struct Cell { double peak = 0.0, energy = 0.0, k = 0.0; };
     struct Pair { Cell in, out; };
 

@@ -102,7 +102,7 @@ private:
         std::vector<std::pair<juce::AudioProcessorParameter*, float>> keep;
         for (auto* p : proc.getParameters())
             if (auto* id = dynamic_cast<juce::AudioProcessorParameterWithID*> (p))
-                if (id->paramID == "gm_on" || id->paramID == "gm_mode")
+                if (id->paramID == "gm_on" || id->paramID == "gm_mode" || id->paramID == "tx_bypass")
                     keep.emplace_back (p, p->getValue());
         {
             const juce::ScopedValueSetter<bool> s (restoring, true);

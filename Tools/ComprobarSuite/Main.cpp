@@ -60,6 +60,40 @@ static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = f
     return (float) (10.0 * std::log10 ((out + 1e-20) / (in + 1e-20)));
 }
 
+/** Con el bypass puesto sale la entrada, muestra a muestra, con el retraso que declara el plugin. Y sin clics al ponerlo. */
+static void bypass (juce::AudioPluginInstance& p)
+{
+    auto* b = p.getBypassParameter();
+    ver (b != nullptr && param (p, "Bypass") != nullptr && b->getValue() < 0.5f, "tiene bypass, y viene quitado");
+    if (b == nullptr) return;
+    const int canales = juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2), n = 480, bloques = 300, lat = p.getLatencySamples();
+    juce::AudioBuffer<float> io (canales, n), entra (1, n * bloques), sale (1, n * bloques);
+    juce::MidiBuffer m;
+    juce::Random r (3);
+    float z = 0;
+    for (int i = 0; i < entra.getNumSamples(); ++i) { z = 0.97f * z + 0.03f * (r.nextFloat() * 2 - 1); entra.setSample (0, i, z); }
+    for (int k = 0; k < bloques; ++k)
+    {
+        if (k == 100) b->setValueNotifyingHost (1.0f);
+        if (k == 250) b->setValueNotifyingHost (0.0f);
+        io.clear();
+        for (int c = 0; c < 2; ++c) io.copyFrom (c, 0, entra, 0, k * n, n);
+        p.processBlock (io, m);
+        sale.copyFrom (0, k * n, io, 0, 0, n);
+        if (k % 50 == 0) juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+    }
+    float peor = 0, salto = 0, normal = 0;
+    for (int i = 110 * n; i < 250 * n; ++i) if (i >= lat) peor = juce::jmax (peor, std::abs (sale.getSample (0, i) - entra.getSample (0, i - lat)));
+    for (int i = 60 * n + 1; i < bloques * n; ++i)
+    {
+        const float d = std::abs (sale.getSample (0, i) - sale.getSample (0, i - 1));
+        const bool cambio = (i >= 100 * n && i < 102 * n) || (i >= 250 * n && i < 252 * n);
+        (cambio ? salto : normal) = juce::jmax (cambio ? salto : normal, d);
+    }
+    ver (peor < 1.0e-6f, "con bypass sale la entrada exacta, a " + juce::String (lat) + " muestras [" + juce::String (peor, 7) + "]");
+    ver (salto < normal * 1.6f + 0.002f, "ponerlo y quitarlo no hace clic [" + juce::String (salto, 4) + " / " + juce::String (normal, 4) + "]");
+}
+
 /** La ventana de un VST3 es una ventana de Windows dentro de la nuestra: se le pide que se pinte, fuera de la pantalla. */
 static juce::Image retratar (juce::Component& c)
 {
@@ -184,6 +218,8 @@ int main (int argc, char* argv[])
     const bool porDefecto = a[1] == "1";
     ver ((on->getValue() > 0.5f) == porDefecto, juce::String ("al insertarlo viene ") + (porDefecto ? "activada" : "desactivada"));
     ver (modo->getText (modo->getValue(), 20) == "LUFS", "y mide por LUFS");
+
+    bypass (*p);
 
     if (a.size() > 4)
     {

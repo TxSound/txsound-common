@@ -12,6 +12,7 @@ namespace gainmatch
 {
     constexpr const char* onId = "gm_on";
     constexpr const char* modeId = "gm_mode";
+    constexpr const char* bypassId = "tx_bypass";
 
     /** onByDefault: activada al insertar el plugin (el Ducker y el Medidor de Entrega, no: ahi el cambio de nivel es el fin). */
     inline void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& l, bool onByDefault)
@@ -19,9 +20,11 @@ namespace gainmatch
         l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (onId, 1), T ("Compensar ganancia"), onByDefault));
         l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID (modeId, 1), T ("Compensar por"),
                                                              juce::StringArray { "Pico", "RMS", "LUFS" }, (int) GainMatch::lufs));
+        // El ultimo, donde JUCE ponia el suyo: los demas no cambian de sitio. El plugin lo declara en getBypassParameter()
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (bypassId, 1), "Bypass", false));
     }
 
-    inline bool isParameter (const juce::String& id)    { return id == onId || id == modeId; }
+    inline bool isParameter (const juce::String& id)    { return id == onId || id == modeId || id == bypassId; }
 
     /** Antes de replaceState: una sesion guardada sin esta funcion se abre con ella apagada, para que suene igual. */
     inline void migrate (juce::ValueTree& state)
@@ -42,6 +45,14 @@ class GainMatchBar : public juce::Component, private juce::Timer
 public:
     GainMatchBar (juce::AudioProcessorValueTreeState& s, const GainMatch& g) : match (g)
     {
+        bypass.setButtonText ("Bypass");
+        bypass.setTooltip (T ("Oír la señal tal como entra, sin el plugin. Va a la vez que ella: ni salta ni se adelanta. Es el mismo bypass que enseña el DAW."));
+        bypass.setClickingTogglesState (true);
+        bypass.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd9822b));
+        bypass.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+        bypass.setComponentID ("tx_bypass");
+        addAndMakeVisible (bypass);
+        bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (s, gainmatch::bypassId, bypass);
         on.setButtonText (T ("Compensar ganancia"));
         on.setTooltip (T ("Deja la salida al mismo nivel que la entrada, para comparar sin que gane lo que suena más fuerte"));
         mode.setTooltip (T ("Con qué se igualan: pico, valor eficaz (RMS) o sonoridad (LUFS)"));
@@ -57,7 +68,7 @@ public:
         startTimerHz (10);
     }
 
-    static constexpr int preferredWidth = 330;
+    static constexpr int preferredWidth = 408;
 
     void paint (juce::Graphics& g) override
     {
@@ -71,6 +82,8 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (6, 3);
+        bypass.setBounds (r.removeFromLeft (72));
+        r.removeFromLeft (6);
         r.removeFromRight (4);
         value.setBounds (r.removeFromRight (66));
         r.removeFromRight (4);
@@ -93,10 +106,11 @@ private:
     }
 
     const GainMatch& match;
+    juce::TextButton bypass;
     juce::ToggleButton on;
     juce::ComboBox mode;
     juce::Label value;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> onAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> onAttachment, bypassAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeAttachment;
 };
 } // namespace tx

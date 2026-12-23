@@ -108,6 +108,36 @@ int main()
             check (std::abs (g.getGainDb() + 6.02f) < 0.1, "y al volver sigue donde estaba", g.getGainDb());
         }
 
+        // Bypass: la entrada exacta con la latencia, bloques de cualquier tamano, y al quitarlo la salida intacta
+        {
+            std::atomic<float> on { 0.0f };
+            GainMatch b;
+            b.setBypass (&on);
+            b.prepare (sr, 1, 700);
+            std::vector<float> in (120000), o (120000);
+            for (size_t i = 0; i < in.size(); ++i) in[i] = (float) std::sin ((double) i * 0.031) * 0.5f;
+            const int sizes[] { 1, 480, 64, 4096, 33, 1024 };
+            size_t at = 0;
+            for (int k = 0; at < in.size(); ++k)
+            {
+                const int n = (int) std::min<size_t> ((size_t) sizes[k % 6], in.size() - at);
+                on = at > 30000 && at < 80000 ? 1.0f : 0.0f;
+                const float* i1[] { in.data() + at };
+                b.measureInput (i1, 1, n);
+                for (int i = 0; i < n; ++i) o[at + (size_t) i] = at + (size_t) i >= 700 ? in[at + (size_t) i - 700] * 0.3f : 0.0f;       // el «plugin»
+                float* o1[] { o.data() + at };
+                b.process (o1, 1, n, false, GainMatch::lufs);
+                at += (size_t) n;
+            }
+            double wrong = 0, wet = 0, step = 0;
+            for (size_t i = 40000; i < 79000; ++i) wrong = std::max (wrong, (double) std::abs (o[i] - in[i - 700]));
+            for (size_t i = 90000; i < 120000; ++i) wet = std::max (wet, (double) std::abs (o[i] - in[i - 700] * 0.3f));
+            for (size_t i = 5000; i < o.size(); ++i) step = std::max (step, (double) std::abs (o[i] - o[i - 1]));
+            check (wrong == 0.0, "bypass: la entrada exacta, con su latencia", wrong);
+            check (wet == 0.0, "bypass quitado: la salida intacta", wet);
+            check (step < 0.02, "bypass: sin saltos", step);
+        }
+
         g.prepare (sr, 1, 64);
         float bad[] { NAN, INFINITY, 0.1f }; float* p[] { bad };
         g.measureInput (p, 1, 3); g.process (p, 1, 3, true, 1);
