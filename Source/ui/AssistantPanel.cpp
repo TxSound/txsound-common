@@ -532,7 +532,11 @@ void AssistantPanel::resized()
 }
 
 //==============================================================================
-void AssistMarks::add (juce::Component& c, const juce::String& id, const juce::String& section)    { items.push_back ({ &c, id, section }); }
+void AssistMarks::add (juce::Component& c, const juce::String& id, const juce::String& section)
+{
+    items.erase (std::remove_if (items.begin(), items.end(), [] (const Item& i) { return i.comp == nullptr; }), items.end());     // mandos que ya no existen
+    items.push_back ({ &c, id, section });
+}
 
 void AssistMarks::refresh()
 {

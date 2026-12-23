@@ -79,6 +79,7 @@ class AssistMarks : private juce::Timer
 public:
     explicit AssistMarks (assist::AssistantEngine& e) : engine (e) {}
     void add (juce::Component&, const juce::String& paramId, const juce::String& section = {});
+    void remove (juce::Component& c)                { items.erase (std::remove_if (items.begin(), items.end(), [&c] (const Item& i) { return i.comp.getComponent() == &c; }), items.end()); }
     void refresh();                                 // onReportChanged
     void flash (const juce::String& section);       // onShowSection
 

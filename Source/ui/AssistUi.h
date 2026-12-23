@@ -52,6 +52,9 @@ public:
         if (engine.tab == 2) analyser.measure();
     }
 
+    /** Para los plugins que rehacen sus mandos: los nuevos quedan encima, y el Analizador los tiene que tapar. */
+    void raise()    { side.toFront (false); cover.toFront (false); }
+
     /** «body»: lo que queda bajo las pestañas. */
     void layout (juce::Rectangle<int>& body)
     {
