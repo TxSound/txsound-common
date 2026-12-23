@@ -38,6 +38,7 @@ public:
         panel.addChildComponent (side);
         panel.addChildComponent (cover);
         show();
+        if (engine.tab == 2) analyser.measure();        // se cerro con el Analizador a la vista
     }
 
     int tab() const         { return engine.tab; }
