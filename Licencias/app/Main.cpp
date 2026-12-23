@@ -319,7 +319,7 @@ public:
         const auto savedProd = StringArray::fromTokens (settings->getValue ("productos", "*"), ",", {});
         for (auto& p : txlic::kProducts)
         {
-            auto* b = prodBtns.add (new TextButton (T (p.name)));
+            auto* b = prodBtns.add (new TextButton (String (p.code) == "entrega" ? String ("Entrega") : T (p.name)));
             b->setClickingTogglesState (true);
             b->getProperties().set ("code", String (p.code));
             b->setToggleState (savedProd.contains (p.code) || savedProd.contains ("*"), dontSendNotification);
