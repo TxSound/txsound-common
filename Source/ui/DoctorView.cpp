@@ -10,7 +10,7 @@ namespace
     using namespace juce;
     String num (float v, int dec = 1)
     {
-        const auto t = String (std::abs (v), dec).replace (".", ",");
+        const auto t = dec <= 0 ? String (roundToInt (std::abs (v))) : String (std::abs (v), dec).replace (".", ",");
         return v < 0.0f && t.containsAnyOf ("123456789") ? String (CharPointer_UTF8 ("\xe2\x88\x92")) + t : t;
     }
     String sgn (float v, int dec = 1) { return (v >= 0.0f ? "+" : "") + num (v, dec); }
