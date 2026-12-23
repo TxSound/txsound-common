@@ -3,6 +3,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
+#include <windows.h>
 #include "licensing/Trial.h"
 #include "TxLicence.h"
 
@@ -59,6 +60,35 @@ static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = f
     return (float) (10.0 * std::log10 ((out + 1e-20) / (in + 1e-20)));
 }
 
+/** La ventana de un VST3 es una ventana de Windows dentro de la nuestra: se le pide que se pinte, fuera de la pantalla. */
+static juce::Image retratar (juce::Component& c)
+{
+    c.setTopLeftPosition (-20000, 0);
+    c.addToDesktop (juce::ComponentPeer::windowIsTemporary);
+    c.setVisible (true);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (900);
+    auto h = (HWND) c.getWindowHandle();
+    RECT r {};
+    GetClientRect (h, &r);
+    const int w = r.right, a = r.bottom;
+    if (w <= 0 || a <= 0) return {};
+    auto dc = GetDC (h), mem = CreateCompatibleDC (dc);
+    auto bmp = CreateCompatibleBitmap (dc, w, a);
+    auto antes = SelectObject (mem, bmp);
+    PrintWindow (h, mem, 2 | PW_CLIENTONLY);
+    BITMAPINFO bi {};
+    bi.bmiHeader = { sizeof (BITMAPINFOHEADER), w, -a, 1, 32, BI_RGB, 0, 0, 0, 0, 0 };
+    std::vector<juce::uint32> px ((size_t) (w * a));
+    SelectObject (mem, antes);
+    GetDIBits (mem, bmp, 0, (UINT) a, px.data(), &bi, DIB_RGB_COLORS);
+    DeleteObject (bmp); DeleteDC (mem); ReleaseDC (h, dc);
+    juce::Image img (juce::Image::RGB, w, a, true);
+    juce::Image::BitmapData d (img, juce::Image::BitmapData::writeOnly);
+    for (int y = 0; y < a; ++y) for (int x = 0; x < w; ++x) d.setPixelColour (x, y, juce::Colour (px[(size_t) (y * w + x)] | 0xff000000u));
+    c.removeFromDesktop();
+    return img;
+}
+
 /** --bloqueo <plugin.vst3> <producto> <activa|terminada> <captura.png>
     Con TXSOUND_LICENCE_DIR en una carpeta propia: deja la demo recien empezada o ya terminada, abre una sesion guardada con
     ajustes cambiados, comprueba que se conservan y escribe una huella del audio. Las dos huellas tienen que coincidir. */
@@ -72,11 +102,14 @@ static int bloqueo (const juce::StringArray& a)
     demo.begin (terminada ? hoy - 45 : hoy);
     ver (demo.daysLeft (hoy) == (terminada ? 0 : 30), "demo " + a[3]);
 
+    // Con la mitad de los ajustes al azar algun plugin se queda mudo (una escucha de llave, una puerta): se prueba otro grupo
+    for (int grupo = 1; grupo <= 5; ++grupo)
+    {
     auto p = cargar (a[1]);
     if (p == nullptr) { ver (false, "carga"); return 1; }
     auto& ps = p->getParameters();
     for (int i = 0; i < ps.size(); ++i)
-        if (i % 3 == 1 && ! ps[i]->getName (100).startsWith ("MIDI CC") && ! ps[i]->getName (100).containsIgnoreCase ("bypass"))
+        if (i % 5 == grupo % 5 && ! ps[i]->getName (100).startsWith ("MIDI CC") && ! ps[i]->getName (100).containsIgnoreCase ("bypass"))
             ps[i]->setValueNotifyingHost (0.6f);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
     juce::MemoryBlock sesion;
@@ -86,9 +119,14 @@ static int bloqueo (const juce::StringArray& a)
     q->enableAllBuses();
     q->setStateInformation (sesion.getData(), (int) sesion.getSize());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
-    bool iguales = true;
-    for (int i = 0; i < ps.size(); ++i) iguales = iguales && std::abs (ps[i]->getValue() - q->getParameters()[i]->getValue()) < 1.0e-4f;
-    ver (iguales, "la sesion abre con todos sus ajustes");
+    juce::StringArray distintos;
+    for (int i = 0; i < ps.size(); ++i)
+    {
+        // En un mando de opciones, el host guarda 0,6 y el plugin la opcion mas cercana: se compara lo que se lee
+        auto *x = ps[i], *y = q->getParameters()[i];
+        if (std::abs (x->getValue() - y->getValue()) > 1.0e-4f && x->getText (x->getValue(), 60) != y->getText (y->getValue(), 60))
+            distintos.add (x->getName (60) + " " + x->getText (x->getValue(), 60) + " / " + y->getText (y->getValue(), 60));
+    }
 
     q->prepareToPlay (48000.0, 512);
     std::unique_ptr<juce::AudioProcessorEditor> ed (q->createEditorIfNeeded());
@@ -107,18 +145,22 @@ static int bloqueo (const juce::StringArray& a)
         pico = juce::jmax (pico, b.getMagnitude (0, 512));
         for (int c = 0; c < juce::jmin (2, q->getTotalNumOutputChannels()); ++c) todo.write (b.getReadPointer (c), 512 * sizeof (float));
     }
-    ver (pico > 0.001f, "suena");
+    if (pico <= 0.001f && grupo < 5) continue;
+    ver (distintos.isEmpty(), "la sesion abre con todos sus ajustes " + distintos.joinIntoString ("; "));
+    ver (pico > 0.001f, "suena, con el grupo " + juce::String (grupo));
     std::cout << "huella " << juce::MD5 (todo.getData(), todo.getDataSize()).toHexString() << std::endl;
     if (ed != nullptr)
     {
         juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
-        const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        const auto img = retratar (*ed);
         const juce::File f (a[4]);
         f.deleteFile();
         juce::FileOutputStream os (f);
         juce::PNGImageFormat().writeImageToStream (img, os);
     }
     ed.reset();
+    break;
+    }
     return fallos == 0 ? 0 : 1;
 }
 
