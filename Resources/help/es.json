@@ -12,5 +12,22 @@
   "about_button_tooltip": "Sobre estos plugins",
   "about_pro": "Edición profesional de la suite TxSound: el mismo procesado, el análisis y el asistente, sin la capa didáctica.",
   "about_pro_window_title": "Acerca de",
-  "about_pro_button_tooltip": "Acerca de este plugin"
+  "about_pro_button_tooltip": "Acerca de este plugin",
+  "params": {
+    "tab_process": { "title": "Proceso", "what": "Vista de trabajo, con los mandos.", "why": "Es donde se ajusta a mano. La ayuda de cada zona aparece al pasar el ratón por ella." },
+    "tab_assistant": { "title": "Asistente", "what": "Escucha una toma, mide lo que hay y propone ajustes comprobados por simulación.", "why": "Cada propuesta dice qué ha medido y por qué. En modo alumno esconde la respuesta hasta que hayas hecho la tuya." },
+    "tab_analyser": { "title": "Analizador", "what": "Mide el plugin con señales de prueba internas: respuesta en frecuencia y fase, armónicos, transferencia y dinámica.", "why": "Enseña lo que hace de verdad con los ajustes actuales, sin cargar ningún archivo." },
+    "analyser": { "title": "Analizador", "what": "Mide el plugin con señales de prueba internas, con los ajustes que tiene ahora.", "why": "Debajo de cada gráfica se explica cómo leerla. Con «En vivo», vuelve a medir cada vez que mueves un mando." },
+    "assistant": { "title": "Asistente", "what": "Escucha una toma, explica lo que hay y propone ajustes comprobados por simulación.", "why": "La tabla compara la entrada, tu ajuste y la propuesta con las mismas medidas. Las propuestas son un punto de partida: escucha y corrige." },
+    "assistant_source": { "title": "Fuente", "what": "Qué vas a analizar.", "why": "El Asistente no propone lo mismo para una locución que para una batería." },
+    "assistant_objective": { "title": "Objetivo", "what": "Qué resultado buscas.", "why": "Decide cuánto se actúa. Prueba dos objetivos con la misma toma y compara las propuestas." },
+    "assistant_learn": { "title": "Aprender", "what": "Captura lo que entra en el plugin mientras reproduces la pista; los silencios digitales no cuentan. Pulsa otra vez para parar y analizar.", "why": "Reproduce un fragmento representativo, con sus pausas y sus partes más fuertes." },
+    "assistant_file": { "title": "Analizar archivo", "what": "Analiza un archivo de audio (WAV, AIFF, FLAC u Ogg). También puedes arrastrarlo al panel.", "why": "Útil para preparar ejemplos de clase o comparar tomas sin reproducirlas." },
+    "assistant_rules": { "title": "Reglas", "what": "Copia las reglas del Asistente a tu carpeta Documentos/TxSound y las abre. El plugin usa esa copia a partir de ese momento.", "why": "Ahí están las fuentes, los objetivos y sus valores. Cámbialos o añade los tuyos; se recargan en cada análisis." },
+    "assistant_student": { "title": "Modo alumno", "what": "Esconde las propuestas hasta que el alumno haya hecho su ajuste.", "why": "1. Analiza la toma. 2. Lee lo que se ha medido. 3. Mueve los mandos a tu criterio. 4. Pulsa «Comparar con mi ajuste»: verás cada mando frente a la propuesta (✓ dentro de margen, ~ cerca, ✗ lejos) y el resultado de los dos." },
+    "assistant_ghosts": { "title": "Marcar en los mandos", "what": "Un punto naranja en cada mando, donde lo pondría el Asistente.", "why": "Permite ver cuánto se aleja tu ajuste de la propuesta sin aplicarla." },
+    "assistant_applyall": { "title": "Aplicar todo", "what": "Pone en los mandos todas las propuestas que no se hayan descartado. Las opcionales, no.", "why": "Se puede deshacer desde el DAW." },
+    "assistant_compare": { "title": "Comparar con mi ajuste", "what": "Simula la toma con los mandos como están ahora y lo muestra en la columna «Tu ajuste».", "why": "Sirve para medir tus cambios. En modo alumno, además enseña la propuesta." },
+    "assistant_cards": { "title": "Propuestas", "what": "Una tarjeta por cada cosa que ha visto: lo medido, la propuesta y el porqué. «Aplicar» pone esos valores, «Descartar» la aparta y «Ver» señala los mandos.", "why": "No hace falta aceptarlas todas. Los avisos no se aplican solos: son cosas que conviene arreglar antes." }
+  }
 }

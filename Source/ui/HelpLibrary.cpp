@@ -1,10 +1,20 @@
 #include <cstring>
 #include "HelpLibrary.h"
 #include "BinaryData.h"
+#include "TxCommonData.h"
 
 HelpLibrary::HelpLibrary()
 {
     root = juce::JSON::parse (juce::String::fromUTF8 (BinaryData::es_json, BinaryData::es_jsonSize));
+
+    // Los textos comunes (pestanas y Asistente), salvo los que el plugin traiga ya
+    const auto shared = juce::JSON::parse (juce::String::fromUTF8 (TxCommonData::es_json, TxCommonData::es_jsonSize))["params"];
+
+    if (auto* own = root["params"].getDynamicObject())
+        if (auto* common = shared.getDynamicObject())
+            for (auto& p : common->getProperties())
+                if (! own->hasProperty (p.name))
+                    own->setProperty (p.name, p.value);
 }
 
 juce::String HelpLibrary::moduleTitle (const juce::String& id) const
