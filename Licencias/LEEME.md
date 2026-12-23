@@ -11,7 +11,7 @@ Todo sale de **este repositorio y de la misma versión**: el núcleo que verific
 | Clave pública incrustada | `Licencias/TxPublicKey.h` |
 | App «TxSound Licencias» | `Licencias/app/Main.cpp` |
 | Pruebas de extremo a extremo | `Licencias/tests/` |
-| Lado plugin (JUCE) | `Source/licensing/License.*`, `Source/dsp/DemoGate.h`, `Source/ui/LicenceFooter.*`, `Source/ui/LicenceWindow.*` |
+| Lado plugin (JUCE) | `Source/licensing/License.*`, `Source/licensing/Trial.*`, `Source/ui/EditionLayer.*`, `Source/ui/LicenceFooter.*`, `Source/ui/LicenceWindow.*` |
 | CI | `.github/workflows/licencias.yml` |
 | Criptografía | Monocypher 4.0.2 (`Licencias/third_party/monocypher`, git 0d85f98, BSD-2/CC0) |
 
@@ -33,7 +33,17 @@ iss=AAAA-MM-DD                emisión
 exp=AAAA-MM-DD | never        último día válido (incluido)
 prod=* | strip,fx,...         * = toda la suite, también los plugins futuros
 hw=* | TX-…,TX-…              hasta 8 equipos
+tipo=edu | pro | cortesia | lote   (opcional; las licencias anteriores al 23 dic 2026 no lo llevan y siguen valiendo)
 ```
+
+**Tipos de licencia** (reparto EDU/Pro, 23 dic 2026). El tipo informa (pie del plugin y registro); lo que abre cada licencia sale de sus productos.
+
+| Tipo | Qué es |
+| --- | --- |
+| `edu` | Gratuita y perpetua, hasta 2 equipos, solo ediciones EDU |
+| `pro` | La de pago |
+| `cortesia` | Funciona como la Pro, a nombre del destinatario |
+| `lote` | Códigos EDU para un centro: uno por puesto, sin atarlos a un equipo. La app los genera de una vez en un archivo |
 
 - El **correo no va en la licencia**: queda solo en el registro `emitidas.csv`.
 - Al pegarla se toleran el texto que haya alrededor (un correo entero), los saltos de línea dentro del token y las citas `>`.
@@ -77,8 +87,10 @@ Un equipo coincide si coinciden **2 de las 3** huellas. Así sobrevive a **uno**
 | `smooth-pro` | Smooth Pro | txsound-smooth |
 | `entrega-pro` | Medidor de entrega Pro | txsound-loudness |
 | `modulos-pro` | Módulos sueltos Pro | txsound-channel-strip |
+| `geq` | EQ Gráfica | txsound-eq-grafica |
+| `geq-pro` | EQ Gráfica Pro | txsound-eq-grafica |
 
-**Ediciones Pro y módulos sueltos (14 dic 2026).** Cada plugin se compila también en edición Pro (`TXSOUND_PRO=1`, ver `Source/TxEdition.h`): mismo DSP, análisis y Asistente, sin ayuda didáctica, sin modo alumno y con una ventana «Acerca de» en lugar de «Sobre estos plugins». Cada Pro tiene su código propio: la licencia educativa no abre la Pro ni al revés. Los módulos sueltos del Strip usan `modulos` / `modulos-pro`, no `strip`. **`prod=*` («Todos») abre también las Pro y los sueltos**, como cualquier plugin futuro. En la app, los códigos nuevos salen como casillas (5 por fila); hay que usar la app compilada desde esta versión de common o una posterior.
+**Ediciones Pro y módulos sueltos (14 dic 2026).** Cada plugin se compila también en edición Pro (`TXSOUND_PRO=1`, ver `Source/TxEdition.h`): misma calidad de sonido, análisis y Asistente, con las herramientas añadidas de REPARTO-EDU-PRO.md, sin ayuda didáctica, sin modo alumno y con una ventana «Acerca de» en lugar de «Sobre estos plugins». Cada Pro tiene su código propio: la licencia educativa no abre la Pro ni al revés. Los módulos sueltos del Strip usan `modulos` / `modulos-pro`, no `strip`. **`prod=*` («Todos») abre también las Pro y los sueltos**, como cualquier plugin futuro. En la app, los códigos nuevos salen como casillas (5 por fila); hay que usar la app compilada desde esta versión de common o una posterior.
 
 ## Almacén en el equipo del usuario
 
@@ -88,19 +100,22 @@ Un equipo coincide si coinciden **2 de las 3** huellas. Así sobrevive a **uno**
 
 - La verificación (E/S y firma) se hace **siempre en el hilo de mensajes**. El audio solo lee `isLicensed()`, que es un `std::atomic<bool>`.
 - No depende de internet ni de ningún servidor.
-- **Pie de ventana** (`tx::LicenceFooter`): muestra el estado (titular y fecha, o «perpetua»), avisa a 30 días de la caducidad y tiene los botones «Copiar ID», «Pegar licencia» y «Archivo…» (.txlic). Sin licencia muestra «MODO DEMO» y el estado de la demo.
-- **Demo** (`tx::DemoGate`): el plugin funciona completo durante **10 min de señal** por carga (cuentan los bloques con pico por encima de −80 dBFS; el silencio y el transporte parado no gastan la gracia). Después hace **1 s de silencio cada 60 s**, con rampas de 20 ms y sin clics. Afecta también al render offline.
+- **Pie de ventana** (`tx::LicenceFooter`): muestra el estado (titular y fecha, o «perpetua»), avisa a 30 días de la caducidad y tiene los botones «Copiar ID», «Pegar licencia» y «Archivo…» (.txlic). Sin licencia muestra los días que quedan de demo o «Demo terminada: edición bloqueada».
+- **Demo** (`tx::lic::Trial`): el plugin funciona completo durante **30 días** desde que se abre su ventana por primera vez (escanearlo o abrir una sesión no gasta la demo). Después **carga y suena igual, con los ajustes guardados, y solo se bloquea la edición**. Nunca hay silencios ni ruido, tampoco al exportar.
+- **El audio no depende de la licencia**: `processBlock` no la mira. La automatización, los presets del DAW y las sesiones siguen funcionando con la edición bloqueada.
+- **Capa de edición** (`tx::EditionLayer`), encima de todo el editor: la franja del EDU («EDU – Uso educativo, sin licencia comercial · Comprar Pro»), el cartel de bienvenida y el bloqueo. Los controles pasados a `allow()` (pestañas, medidores, licencia, ayuda) siguen activos con la edición bloqueada; los de `proOnly()` llevan un candado en la EDU.
+- **Cartel**: una vez por proceso (una vez al abrir el DAW, no en cada instancia ni en cada plugin) y nunca con el transporte en marcha.
 
-  Por qué este diseño: con 5 minutos de reloj, en clase la gracia se consumía con el plugin cargado mientras se explicaba. Un hueco periódico es audible pero no rompe la sesión, a diferencia de un bypass o de ruido. El pie lo anuncia para que nadie piense que el plugin falla.
-
-### Integrar en un plugin nuevo (4 líneas)
+### Integrar en un plugin nuevo
 
 ```cpp
 struct MiLicence : tx::lic::Manager { MiLicence() : Manager ("midi") {} };              // PluginProcessor.h
-juce::SharedResourcePointer<MiLicence> licence;  tx::DemoGate demoGate;                  // miembros del procesador
-if (! licence->isLicensed()) demoGate.apply (buffer, numCh, getSampleRate());           // final de processBlock
-tx::LicenceFooter footer { *proc.licence };  /* al fondo del editor */  footer.setDemoStatusText ([this] { return proc.demoGate.statusText(); });
+juce::SharedResourcePointer<MiLicence> licence;  tx::TransportWatch transport;           // miembros del procesador
+transport.update (getPlayHead());                                                         // principio de processBlock
+tx::LicenceFooter footer { *proc.licence };                                               // al fondo del editor
+tx::EditionLayer edition { ... };  edition.allow ({ &footer });  edition.proOnly ({ ... });  // la última en añadirse
 ```
+
 
 Requisitos de CMake: `project(... LANGUAGES C CXX)`, `/utf-8`, `CMAKE_MSVC_RUNTIME_LIBRARY` estático, `add_subdirectory(common)` y enlazar `txsound_common`. Las pruebas sin `txsound_common` usan `${TXCOMMON_DSP_SOURCES}` y `${TXCOMMON_INCLUDE_DIRS}`.
 
@@ -145,7 +160,7 @@ Si la carpeta no admite escritura, los datos van a `%APPDATA%\TxSound Licencias`
 
 - **Linux** (ASan/UBSan): pruebas del núcleo.
 - **Windows** (MSVC `/MT`, `/utf-8`):
-  - pruebas del núcleo y del lado plugin (DemoGate, gestor, pie);
+  - pruebas del núcleo y del lado plugin (demo, bloqueo, gestor, pie);
   - `--autotest` de la app;
   - captura de la ventana;
   - `dumpbin` (falla si aparece VCRUNTIME, MSVCP o la CRT universal);
@@ -174,9 +189,9 @@ Cada plugin: `build-windows.yml` (pluginval nivel 5). Se lanza con `gh workflow 
 ## Problemas conocidos y límites
 
 - La protección es **disuasoria**: un binario se puede parchear. El objetivo es la gestión ordenada de licencias de plugins didácticos, no una protección anticopia fuerte.
-- Recargar el plugin reinicia la gracia de 10 min. Es intencionado (uso docente).
+- Si se borra el archivo de la demo (`%LOCALAPPDATA%\TxSound\demo`), los 30 días empiezan de nuevo. Atrasar el reloj no la alarga.
 - Si se cambian dos huellas a la vez (por ejemplo, placa base y reinstalación de Windows), hay que reemitir la licencia con el ID nuevo.
 - **Equipos clonados desde una misma imagen** (aulas, máquinas virtuales) comparten MachineGuid y serie del volumen, así que una licencia emitida para uno vale en todos los clones. Se ha visto en el CI: dos runners distintos dieron IDs con 2 huellas iguales. En un aula puede venir bien (basta una licencia por imagen); si no se quiere, hay que ejecutar `sysprep /generalize` al clonar.
 - No hay protección contra atrasar el reloj (el kit anterior la tenía y daba falsos positivos). Una licencia caducada vuelve a valer si se atrasa la fecha de Windows.
-- La demo antigua (`DemoNoise`, ruido periódico) se ha eliminado de common.
+- Las demos antiguas (ruido periódico y silencio de 1 s cada 60 s) se han eliminado de common.
 - En la sesión no se pueden descargar los artefactos de Actions: cada build se revisa por el enlace del run.

@@ -123,7 +123,7 @@ void LicenceFooter::refresh()
         const auto& chk = lic.getCheck();
         const int d = lic.trialDaysLeft();
         t = lic.canEdit() ? T ("Demo completa: ") + (d == 1 ? T ("queda 1 día") : T ("quedan ") + juce::String (d) + T (" días"))
-                          : T ("Demo terminada: suena con tus ajustes, edición bloqueada");
+                          : T ("Demo terminada: edición bloqueada");
         if (chk.status != txlic::Status::None) t << T (" · ") << lic.summary();
         c = lic.canEdit() ? txui::warm : txui::hot;
     }

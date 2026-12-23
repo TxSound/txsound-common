@@ -1,7 +1,10 @@
 // TxComprobarSuite <plugin.vst3> <0|1 activada por defecto> [version anterior.vst3 | -] [ventana | -] ["Parametro=0..1" ...]
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <juce_cryptography/juce_cryptography.h>
 #include <iostream>
+#include "licensing/Trial.h"
+#include "TxLicence.h"
 
 static int fallos = 0;
 static void ver (bool ok, const juce::String& t)
@@ -28,7 +31,7 @@ static juce::AudioProcessorParameter* param (juce::AudioProcessor& p, const juce
     return nullptr;
 }
 
-/** Ruido rosado a -20 dB; devuelve salida - entrada en dB de los ultimos 2 s (corto: la demo no silencia hasta los 10 minutos). */
+/** Ruido rosado a -20 dB; devuelve salida - entrada en dB de los ultimos 2 s . */
 static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = false)
 {
     const int canales = juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2), n = 512;
@@ -56,10 +59,74 @@ static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = f
     return (float) (10.0 * std::log10 ((out + 1e-20) / (in + 1e-20)));
 }
 
+/** --bloqueo <plugin.vst3> <producto> <activa|terminada> <captura.png>
+    Con TXSOUND_LICENCE_DIR en una carpeta propia: deja la demo recien empezada o ya terminada, abre una sesion guardada con
+    ajustes cambiados, comprueba que se conservan y escribe una huella del audio. Las dos huellas tienen que coincidir. */
+static int bloqueo (const juce::StringArray& a)
+{
+    const juce::File base (juce::SystemStats::getEnvironmentVariable ("TXSOUND_LICENCE_DIR", {}));
+    if (a.size() < 5 || ! base.isDirectory()) { std::cout << "falta TXSOUND_LICENCE_DIR" << std::endl; return 2; }
+    const bool terminada = a[3] == "terminada";
+    const int hoy = (int) (juce::Time::getCurrentTime().toMilliseconds() / 86400000);
+    tx::lic::Trial demo (tx::lic::Trial::defaultFolder(), a[2], juce::String (txlic::formatMachineId (txlic::currentMachine())));
+    demo.begin (terminada ? hoy - 45 : hoy);
+    ver (demo.daysLeft (hoy) == (terminada ? 0 : 30), "demo " + a[3]);
+
+    auto p = cargar (a[1]);
+    if (p == nullptr) { ver (false, "carga"); return 1; }
+    auto& ps = p->getParameters();
+    for (int i = 0; i < ps.size(); ++i)
+        if (i % 3 == 1 && ! ps[i]->getName (100).startsWith ("MIDI CC") && ! ps[i]->getName (100).containsIgnoreCase ("bypass"))
+            ps[i]->setValueNotifyingHost (0.6f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+    juce::MemoryBlock sesion;
+    p->getStateInformation (sesion);
+
+    auto q = cargar (a[1]);
+    q->enableAllBuses();
+    q->setStateInformation (sesion.getData(), (int) sesion.getSize());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    bool iguales = true;
+    for (int i = 0; i < ps.size(); ++i) iguales = iguales && std::abs (ps[i]->getValue() - q->getParameters()[i]->getValue()) < 1.0e-4f;
+    ver (iguales, "la sesion abre con todos sus ajustes");
+
+    q->prepareToPlay (48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (q->createEditorIfNeeded());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+    const int canales = juce::jmax (q->getTotalNumInputChannels(), q->getTotalNumOutputChannels(), 2);
+    juce::AudioBuffer<float> b (canales, 512);
+    juce::MidiBuffer midi;
+    juce::Random r (11);
+    juce::MemoryOutputStream todo;
+    float pico = 0;
+    for (int k = 0; k < 470; ++k)       // 5 s
+    {
+        b.clear();
+        for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) b.setSample (c, i, 0.2f * (r.nextFloat() * 2 - 1) * (k % 90 < 45 ? 1.0f : 0.05f));
+        q->processBlock (b, midi);
+        pico = juce::jmax (pico, b.getMagnitude (0, 512));
+        for (int c = 0; c < juce::jmin (2, q->getTotalNumOutputChannels()); ++c) todo.write (b.getReadPointer (c), 512 * sizeof (float));
+    }
+    ver (pico > 0.001f, "suena");
+    std::cout << "huella " << juce::MD5 (todo.getData(), todo.getDataSize()).toHexString() << std::endl;
+    if (ed != nullptr)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        const juce::File f (a[4]);
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (img, os);
+    }
+    ed.reset();
+    return fallos == 0 ? 0 : 1;
+}
+
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI gui;
     juce::StringArray a (argv + 1, argc - 1);
+    if (a.size() > 0 && a[0] == "--bloqueo") return bloqueo (a);
     if (a.size() < 2) return 2;
 
     auto p = cargar (a[0]);
