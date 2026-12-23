@@ -20,8 +20,9 @@ namespace gainmatch
         l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (onId, 1), T ("Compensar ganancia"), onByDefault));
         l.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID (modeId, 1), T ("Compensar por"),
                                                              juce::StringArray { "Pico", "RMS", "LUFS" }, (int) GainMatch::lufs));
-        // El ultimo, donde JUCE ponia el suyo: los demas no cambian de sitio. El plugin lo declara en getBypassParameter()
-        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (bypassId, 1), "Bypass", false));
+        // Aparte del de la ranura, que sigue siendo del programa: el plugin no lo declara en getBypassParameter(). Si lo hiciera, JUCE
+        // no leeria el que llevan las sesiones guardadas antes, y un plugin en bypass se abriria sonando
+        l.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID (bypassId, 1), "Bypass del plugin", false));
     }
 
     inline bool isParameter (const juce::String& id)    { return id == onId || id == modeId || id == bypassId; }

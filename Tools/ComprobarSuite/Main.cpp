@@ -63,8 +63,9 @@ static float medir (juce::AudioPluginInstance& p, double segundos, bool pico = f
 /** Con el bypass puesto sale la entrada, muestra a muestra, con el retraso que declara el plugin. Y sin clics al ponerlo. */
 static void bypass (juce::AudioPluginInstance& p)
 {
-    auto* b = p.getBypassParameter();
-    ver (b != nullptr && param (p, "Bypass") != nullptr && b->getValue() < 0.5f, "tiene bypass, y viene quitado");
+    auto* b = param (p, "Bypass del plugin");
+    ver (b != nullptr && p.getBypassParameter() != nullptr && p.getBypassParameter() != b && b->getValue() < 0.5f, "tiene bypass, y viene quitado; el de la ranura sigue aparte");
+    if (b == nullptr) return;
     if (b == nullptr) return;
     const int canales = juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2), n = 480, bloques = 300, lat = p.getLatencySamples();
     juce::AudioBuffer<float> io (canales, n), entra (1, n * bloques), sale (1, n * bloques);
@@ -280,6 +281,20 @@ int main (int argc, char* argv[])
                 if (y == nullptr || std::abs (x->getValue() - y->getValue()) > 0.002f) distintos.add (x->getName (100) + " " + juce::String (x->getValue(), 3) + "/" + (y ? juce::String (y->getValue(), 3) : juce::String ("no esta")));
             }
             ver (distintos.isEmpty(), "sesion de la version anterior: los " + juce::String (n) + " ajustes iguales " + distintos.joinIntoString (", "));
+
+            if (auto* b = viejo->getBypassParameter())
+                for (float puesto : { 1.0f, 0.0f })
+                {
+                    b->setValueNotifyingHost (puesto);
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (150);
+                    juce::MemoryBlock m;
+                    viejo->getStateInformation (m);
+                    auto otro = cargar (a[0]);
+                    otro->setStateInformation (m.getData(), (int) m.getSize());
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+                    auto* c = otro->getBypassParameter();
+                    ver (c != nullptr && std::abs (c->getValue() - puesto) < 0.01f, puesto > 0.5f ? "sesion de la version anterior en bypass: se abre en bypass" : "y sin bypass, sonando");
+                }
         }
         else if (viejo != nullptr)
         {
