@@ -53,11 +53,14 @@ set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/DoctorView.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AboutWindow.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/Logo.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AssistantPanel.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/assistant/AssistantEngine.cpp
     CACHE INTERNAL "Fuentes comunes de interfaz")
 
 # Base de analisis del boton «Aprender» (C++ puro: vale tambien para las pruebas sin JUCE)
 set(TXCOMMON_LEARN_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/learn/Analysis.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/assistant/AssistCore.cpp
     CACHE INTERNAL "Analisis de «Aprender» (sin JUCE)")
 
 if(COMMAND juce_add_binary_data)
