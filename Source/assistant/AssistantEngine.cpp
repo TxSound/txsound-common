@@ -68,7 +68,7 @@ void AssistantEngine::reloadRules()
             rulesOrigin = T ("Tus reglas: ") + f.getFullPathName();
         else
         {
-            rules = {};
+            rules = juce::var();
             rulesOrigin = T ("Tu perfiles.json tiene un error de formato: uso las reglas de fábrica.");
         }
     }
