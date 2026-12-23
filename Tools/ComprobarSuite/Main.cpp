@@ -218,8 +218,34 @@ int main (int argc, char* argv[])
     if (a.size() > 2 && a[2] != "-")
     {
         auto viejo = cargar (a[2]);
-        ver (viejo != nullptr && param (*viejo, "Compensar ganancia") == nullptr, "version anterior, sin compensacion");
-        if (viejo != nullptr)
+        ver (viejo != nullptr, "version anterior: abre");
+        if (viejo != nullptr && param (*viejo, "Compensar ganancia") != nullptr)
+        {
+            // Una sesion de la version anterior, con todos los ajustes movidos: tiene que abrirse con los mismos
+            juce::Random azar (7);
+            for (auto* x : viejo->getParameters()) if (! x->getName (100).startsWith ("MIDI CC") && ! x->getName (100).containsIgnoreCase ("bypass")) x->setValueNotifyingHost (azar.nextFloat());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+            juce::MemoryBlock s;
+            viejo->getStateInformation (s);
+            // La referencia es la propia version anterior con esa sesion recien abierta: ya con los selectores redondeados
+            auto antes = cargar (a[2]), nuevo = cargar (a[0]);
+            for (auto* q : { antes.get(), nuevo.get() }) q->setStateInformation (s.getData(), (int) s.getSize());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+            juce::StringArray distintos;
+            int n = 0;
+            // Por identificador: en FX varios se llaman igual
+            const auto id = [] (juce::AudioProcessorParameter* x) { auto* h = dynamic_cast<juce::HostedAudioProcessorParameter*> (x); return h != nullptr ? h->getParameterID() : juce::String(); };
+            for (auto* x : antes->getParameters())
+            {
+                if (x->getName (100).startsWith ("MIDI CC")) continue;
+                juce::AudioProcessorParameter* y = nullptr;
+                for (auto* z : nuevo->getParameters()) if (id (z) == id (x)) { y = z; break; }
+                ++n;
+                if (y == nullptr || std::abs (x->getValue() - y->getValue()) > 0.002f) distintos.add (x->getName (100) + " " + juce::String (x->getValue(), 3) + "/" + (y ? juce::String (y->getValue(), 3) : juce::String ("no esta")));
+            }
+            ver (distintos.isEmpty(), "sesion de la version anterior: los " + juce::String (n) + " ajustes iguales " + distintos.joinIntoString (", "));
+        }
+        else if (viejo != nullptr)
         {
             juce::MemoryBlock s;
             viejo->getStateInformation (s);
