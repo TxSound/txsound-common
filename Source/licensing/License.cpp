@@ -7,7 +7,8 @@ namespace tx::lic
 Manager::Manager (const char* productCode)
     : productId (productCode),
       machine (txlic::currentMachine()),
-      store (txlic::Store::systemDefault())
+      store (txlic::Store::systemDefault()),
+      trial (Trial::defaultFolder(), productCode, juce::String::fromUTF8 (txlic::formatMachineId (machine).c_str()))
 {
     jassert (txlic::isKnownProduct (productCode));   // codigo de Licencias/core/TxLicence.h (kProducts)
     machineCode = juce::String::fromUTF8 (txlic::formatMachineId (machine).c_str());
@@ -23,7 +24,15 @@ void Manager::refresh()
     lastDay = txlic::todayLocal();
     check = txlic::verifyBest (store.readAll(), txlic::kPublicKey, productId.toStdString(), machine, lastDay);
     licensed.store (check.ok(), std::memory_order_relaxed);
+    if (! check.ok()) trialDays.store (trial.daysLeft (lastDay), std::memory_order_relaxed);
     sendChangeMessage();
+}
+
+void Manager::windowOpened()
+{
+    if (isLicensed() || trial.started()) return;
+    trial.begin (txlic::todayLocal());
+    refresh();
 }
 
 void Manager::timerCallback()

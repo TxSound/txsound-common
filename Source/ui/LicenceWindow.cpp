@@ -1,6 +1,7 @@
 #include "LicenceWindow.h"
 #include "TXLookAndFeel.h"
 #include "Text.h"
+#include "../TxEdition.h"
 
 namespace tx
 {
@@ -92,7 +93,9 @@ private:
         {
             title.setText (T ("Licencia activa"), juce::dontSendNotification);
             title.setColour (juce::Label::textColourId, txui::accent);
-            t << T ("Titular: ") << lic.holder() << "\n"
+            t << T ("Titular: ") << lic.holder() << "\n";
+            if (lic.typeText().isNotEmpty()) t << T ("Tipo: ") << lic.typeText() << "\n";
+            t
               << T ("Validez: ") << (c.licence.expires == txlic::kNever ? T ("perpetua")
                                     : T ("hasta el ") + juce::String::fromUTF8 (txlic::formatDateEs (c.licence.expires).c_str())
                                       + T (" (quedan ") + juce::String (c.daysLeft) + T (" días)")) << "\n"
@@ -103,14 +106,19 @@ private:
         }
         else
         {
-            title.setText (T ("MODO DEMO"), juce::dontSendNotification);
+            const int d = lic.trialDaysLeft();
+            title.setText (d == 0 ? T ("La demo ha terminado")
+                                  : T ("Demo completa: ") + (d == 1 ? T ("queda 1 día") : T ("quedan ") + juce::String (d) + T (" días")),
+                           juce::dontSendNotification);
             title.setColour (juce::Label::textColourId, txui::hot);
             if (c.status != txlic::Status::None) t << lic.summary() << "\n\n";
-            t << T ("Sin licencia, el plugin funciona completo durante 10 minutos de señal cada vez que se carga; "
-                    "después deja 1 segundo de silencio cada minuto.\n\n"
+            t << T ("Sin licencia, el plugin funciona completo durante 30 días. Después sigue cargando y sonando igual, "
+                    "con los ajustes guardados en tus sesiones, pero no se puede editar.\n\n"
                     "Para activarlo: pulsa «Copiar ID» y envíaselo a TxSound. Recibirás una licencia "
                     "(un texto que empieza por TXL2. o un archivo .txlic): cópiala y pulsa «Pegar licencia», "
                     "o cárgala con el archivo. Una misma licencia sirve para todos los plugins TxSound que incluya.");
+            if (! kPro)
+                t << T ("\n\nLa licencia EDU es gratuita, no caduca y vale para 2 equipos.");
         }
         if (extra.isNotEmpty()) t << "\n\n" << extra;
         info.setText (t, false);
@@ -150,7 +158,7 @@ void styleLicenceButton (juce::TextButton& b, const lic::Manager& manager)
 {
     const bool demo = ! manager.isLicensed();
     const bool soon = manager.expiresSoon();
-    b.setButtonText (demo ? T ("DEMO · Activar")
+    b.setButtonText (demo ? (manager.canEdit() ? T ("Demo · ") + juce::String (manager.trialDaysLeft()) + " d" : T ("Activar licencia"))
                           : (soon ? T ("Licencia · ") + juce::String (manager.daysLeft()) + " d" : T ("Licencia")));
     const auto col = (demo || soon) ? txui::hot : juce::Colour (0xff2a2f36);
     b.setColour (juce::TextButton::buttonColourId, col);

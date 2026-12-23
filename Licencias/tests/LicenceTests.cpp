@@ -42,6 +42,41 @@ static void testEd25519Vector()
     CHECK (std::memcmp (out, sig.data(), 64) == 0);
 }
 
+static void testTypes()
+{
+    SecretKey k; generateKey (k);
+    const Machine here = machine ("a", "b", "c");
+    Licence l;
+    l.serial = "S"; l.holder = "Centro \xC3\xB1"; l.issued = todayLocal(); l.anyMachine = true;
+    for (const char* t : kTypes)
+    {
+        l.type = t;
+        l.products = productsForType (t);
+        CHECK (! l.products.empty());
+        const auto c = verify (signLicence (l, k), k.pub, l.products[0], here, todayLocal());
+        CHECK_STATUS (c, Status::Valid);
+        CHECK (c.licence.type == t);
+        CHECK (statusText (c).find (typeName (t)) != std::string::npos);
+    }
+    // Las EDU no abren ninguna Pro ni Connect; Pro y Cortesia abren lo mismo
+    for (const char* t : { "edu", "lote" })
+    {
+        l.type = t; l.products = productsForType (t);
+        const auto tok = signLicence (l, k);
+        CHECK_STATUS (verify (tok, k.pub, "ducker", here, todayLocal()), Status::Valid);
+        CHECK_STATUS (verify (tok, k.pub, "ducker-pro", here, todayLocal()), Status::OtherProduct);
+        CHECK_STATUS (verify (tok, k.pub, "connect", here, todayLocal()), Status::OtherProduct);
+    }
+    CHECK (productsForType ("pro") == productsForType ("cortesia"));
+    CHECK (isProProduct ("connect") && isProProduct ("fx-pro") && ! isProProduct ("fx"));
+
+    // Una licencia anterior, sin tipo, sigue valiendo y se lee igual
+    l.type.clear(); l.products = { "*" };
+    const auto old = verify (signLicence (l, k), k.pub, "fx-pro", here, todayLocal());
+    CHECK_STATUS (old, Status::Valid);
+    CHECK (old.licence.type.empty() && statusText (old).rfind ("Licencia: ", 0) == 0);
+}
+
 static void testMachineId()
 {
     const Machine m = machine ("guid-madrid", "uuid-placa-madrid", "1A2B3C4D");
@@ -297,6 +332,7 @@ static void testKeyFile()
 int main()
 {
     testEd25519Vector();
+    testTypes();
     testMachineId();
     testDates();
     testLicences();

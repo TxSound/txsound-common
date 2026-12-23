@@ -408,6 +408,29 @@ static std::string clean (std::string s)   // un valor no puede romper el format
     return trim (s);
 }
 
+const char* typeName (std::string_view t)
+{
+    if (t == "edu")      return "EDU";
+    if (t == "pro")      return "Pro";
+    if (t == "cortesia") return "Cortesía";
+    if (t == "lote")     return "EDU (centro)";
+    return "";
+}
+
+bool isProProduct (std::string_view c)
+{
+    return c == "connect" || (c.size() > 4 && c.substr (c.size() - 4) == "-pro");
+}
+
+std::vector<std::string> productsForType (std::string_view t)
+{
+    const bool edu = t == "edu" || t == "lote";
+    std::vector<std::string> out;
+    for (auto& p : kProducts)
+        if (isProProduct (p.code) != edu) out.push_back (p.code);
+    return out;
+}
+
 std::string serializePayload (const Licence& l)
 {
     std::string s;
@@ -420,6 +443,7 @@ std::string serializePayload (const Licence& l)
     std::string p;
     for (auto& x : l.products) p += (p.empty() ? "" : ",") + x;
     s += "prod=" + p + "\n";
+    if (! l.type.empty()) s += "tipo=" + clean (l.type) + "\n";
     std::string h;
     if (l.anyMachine) h = "*";
     else for (auto& m : l.machines) h += (h.empty() ? "" : ",") + formatMachineId (m);
@@ -463,6 +487,7 @@ bool parsePayload (std::string_view payload, Licence& out)
             }
             haveHw = l.anyMachine || ! l.machines.empty();
         }
+        else if (k == "tipo") l.type = v;
         // claves desconocidas: se ignoran (compatibilidad hacia delante dentro de v=2)
     }
     if (! (haveV && haveKid && haveIss && haveExp && haveProd && haveHw)) return false;
@@ -598,7 +623,7 @@ std::string statusText (const Check& c)
     switch (c.status)
     {
         case Status::Valid:
-            return "Licencia: " + c.licence.holder
+            return (*typeName (c.licence.type) != 0 ? std::string ("Licencia ") + typeName (c.licence.type) + ": " : std::string ("Licencia: ")) + c.licence.holder
                  + (c.licence.expires == kNever ? std::string (" · perpetua")
                                                 : " · hasta " + formatDateEs (c.licence.expires));
         case Status::Expired:      return "Licencia caducada el " + formatDateEs (c.licence.expires);

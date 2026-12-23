@@ -24,12 +24,16 @@ add_test(NAME licencias COMMAND TxLicenceTests)
 
 option(TXLIC_APP "Compilar la app grafica (necesita JUCE)" ON)
 if(TXLIC_APP)
-    include(FetchContent)
-    FetchContent_Declare(JUCE
-        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG 8.0.10
-        GIT_SHALLOW TRUE)
-    FetchContent_MakeAvailable(JUCE)
+    if(DEFINED JUCE_DIR AND EXISTS "${JUCE_DIR}/CMakeLists.txt")
+        add_subdirectory(${JUCE_DIR} juce)
+    else()
+        include(FetchContent)
+        FetchContent_Declare(JUCE
+            GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+            GIT_TAG 8.0.10
+            GIT_SHALLOW TRUE)
+        FetchContent_MakeAvailable(JUCE)
+    endif()
 
     juce_add_gui_app(TxSoundLicencias
         PRODUCT_NAME "TxSound Licencias"
@@ -67,13 +71,15 @@ if(TXLIC_APP)
     target_sources(TxLicencePluginTests PRIVATE
         tests/PluginSideTests.cpp
         ${TXCOMMON}/Source/licensing/License.cpp
+        ${TXCOMMON}/Source/licensing/Trial.cpp
+        ${TXCOMMON}/Source/ui/EditionLayer.cpp
         ${TXCOMMON}/Source/ui/LicenceFooter.cpp
         ${TXCOMMON}/Source/ui/LicenceWindow.cpp
         ${TXCOMMON}/Source/ui/TXLookAndFeel.cpp)
     target_include_directories(TxLicencePluginTests PRIVATE ${TXCOMMON}/Source)
-    target_compile_definitions(TxLicencePluginTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_compile_definitions(TxLicencePluginTests PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
     target_link_libraries(TxLicencePluginTests
-        PRIVATE txlicence_core juce::juce_gui_basics juce::juce_audio_basics
+        PRIVATE txlicence_core juce::juce_gui_basics juce::juce_audio_processors
         PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
     add_test(NAME plugin COMMAND TxLicencePluginTests)
 endif()

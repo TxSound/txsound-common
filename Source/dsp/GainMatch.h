@@ -76,6 +76,12 @@ public:
     {
         enabled = enabled && ! listening;
         const int c = std::min (nc, channels);
+        if (restartWanted.exchange (false))
+        {
+            windowPos = windowFill = 0;
+            settle = settleCells;
+        }
+        const double trim = listening ? 1.0 : std::pow (10.0, trimDb.load (std::memory_order_relaxed) / 20.0);
         if (mode != lastMode) { lastMode = mode; updateTarget(); }
 
         for (int i = 0; i < n; ++i)
@@ -89,18 +95,28 @@ public:
                 {
                     const Cell& e = delay[(size_t) (read % (int64_t) delay.size())];
                     ++read;
-                    if (! listening) { push ({ e, o }); updateTarget(); }
+                    if (settle > 0) --settle;           // justo despues de cambiar de ajustes, colas y rampas
+                    else if (! listening) { push ({ e, o }); updateTarget(); }
                 }
             }
 
-            const double wanted = enabled ? std::pow (10.0, target / 20.0) : 1.0;
+            const double wanted = enabled ? std::pow (10.0, target / 20.0) : trim;
             gain += (wanted - gain) * gainStep;
-            if (! enabled && std::abs (gain - 1.0) < 1.0e-6) gain = 1.0;    // desactivada: la senal, intacta
+            if (wanted == 1.0 && std::abs (gain - 1.0) < 1.0e-6) gain = 1.0;    // desactivada: la senal, intacta
             if (gain != 1.0)
                 for (int ch = 0; ch < nc; ++ch) x[ch][i] = (float) (x[ch][i] * gain);
         }
         shownDb.store (enabled ? (float) (20.0 * std::log10 (std::max (1.0e-6, gain))) : 0.0f, std::memory_order_relaxed);
     }
+
+    // ---- comparar A y B con el nivel igualado (tx::ABCompare; hilo de mensajes) ----
+    /** Han cambiado los ajustes: olvida lo medido y vuelve a medir (la compensacion se queda donde estaba hasta saber mas). */
+    void restart()                  { measured.store (false); restartWanted.store (true); }
+    bool isMeasured() const         { return measured.load() && ! restartWanted.load(); }
+    /** Salida menos entrada en dB, sin compensar. */
+    float getDeltaDb() const        { return deltaDb.load(); }
+    /** Ajuste para comparar; no se aplica con la compensacion activada (ya estan igualados). */
+    void setTrimDb (float db)       { trimDb.store (db); }
 
     /** Lo que esta sumando o restando ahora (para la interfaz). */
     float getGainDb() const { return shownDb.load (std::memory_order_relaxed); }
@@ -143,6 +159,8 @@ private:
 
     static constexpr int windowCells = 300;             // 3 s
     static constexpr int minCells = 10;                 // 100 ms de senal antes de corregir
+    static constexpr int sureCells = 100;               // 1 s para dar por buena la diferencia al comparar A y B
+    static constexpr int settleCells = 20;              // 200 ms tras cambiar de ajustes
 
     void push (const Pair& p)
     {
@@ -171,6 +189,11 @@ private:
         // Salida casi muda (un mute, un solo): no se intenta levantar
         if (a <= 0.0 || b <= a * 1.0e-5) return;
         target = std::clamp (10.0 * std::log10 (a / b), (double) -maxDb, (double) maxDb);
+        if (windowFill >= sureCells)
+        {
+            deltaDb.store ((float) (10.0 * std::log10 (b / a)), std::memory_order_relaxed);
+            if (! restartWanted.load (std::memory_order_relaxed)) measured.store (true, std::memory_order_relaxed);
+        }
     }
 
     double sr = 48000.0;
@@ -181,6 +204,8 @@ private:
     std::vector<Pair> window;
     int windowPos = 0, windowFill = 0, lastMode = lufs;
     double target = 0.0, gain = 1.0, gainStep = 0.0;
-    std::atomic<float> shownDb { 0.0f };
+    std::atomic<float> shownDb { 0.0f }, deltaDb { 0.0f }, trimDb { 0.0f };
+    std::atomic<bool> measured { false }, restartWanted { false };
+    int settle = 0;
 };
 } // namespace tx

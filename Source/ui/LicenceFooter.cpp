@@ -44,7 +44,7 @@ LicenceFooter::LicenceFooter (lic::Manager& m, std::function<void()> changed)
 
     lic.addChangeListener (this);
     refresh();
-    startTimerHz (2);   // cuenta atras de la demo y aviso de hueco
+    startTimerHz (2);
 }
 
 LicenceFooter::~LicenceFooter()
@@ -121,11 +121,11 @@ void LicenceFooter::refresh()
     else
     {
         const auto& chk = lic.getCheck();
-        t = chk.status == txlic::Status::None ? T ("MODO DEMO") : T ("MODO DEMO · ") + lic.summary();
-        if (demoStatusText)
-            if (const auto extra = demoStatusText(); extra.isNotEmpty())
-                t << T (" — ") << extra;
-        c = txui::hot;
+        const int d = lic.trialDaysLeft();
+        t = lic.canEdit() ? T ("Demo completa: ") + (d == 1 ? T ("queda 1 día") : T ("quedan ") + juce::String (d) + T (" días"))
+                          : T ("Demo terminada: suena con tus ajustes, edición bloqueada");
+        if (chk.status != txlic::Status::None) t << T (" · ") << lic.summary();
+        c = lic.canEdit() ? txui::warm : txui::hot;
     }
 
     status.setColour (juce::Label::textColourId, c);

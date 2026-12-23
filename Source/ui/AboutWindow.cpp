@@ -3,43 +3,21 @@
 #include "TxCommonData.h"
 #include "TxEdition.h"
 
-#if JUCE_WINDOWS
- #include <process.h>
- #define TX_GETPID _getpid
-#else
- #include <unistd.h>
- #define TX_GETPID getpid
-#endif
-
 namespace tx
 {
 namespace
 {
-    constexpr const char* kHide = "aboutHide";          // «No volver a mostrar»
-    constexpr const char* kShownPid = "aboutShownPid";  // proceso del host en el que ya se abrio sola
-
-    std::unique_ptr<juce::PropertiesFile> openSettings()
-    {
-        juce::PropertiesFile::Options o;
-        o.storageFormat = juce::PropertiesFile::storeAsXML;
-        o.millisecondsBeforeSaving = -1;                 // se guarda a mano, al momento
-        return std::make_unique<juce::PropertiesFile> (sharedSettingsFile(), o);
-    }
-
     juce::String fill (juce::String s, const juce::String& key, const juce::String& value)
     {
         return s.replace ("{" + key + "}", value);
     }
-
-    // Cada DLL tiene su copia: evita que varias instancias del mismo plugin la abran a la vez
-    std::atomic<bool> openedInThisModule { false };
 
     class AboutComponent : public juce::Component
     {
     public:
         AboutComponent (const juce::String& productName, const juce::String& version)
         {
-            // Edicion Pro: ventana de version, sin el texto de «plugins para aprender» ni la casilla
+            // Edicion Pro: ventana de version, sin el texto de «plugins para aprender»
             title.setText (kPro ? productName : commonText ("about_title"), juce::dontSendNotification);
             title.setFont (juce::FontOptions (21.0f, juce::Font::bold));
             title.setColour (juce::Label::textColourId, txui::accent);
@@ -71,17 +49,6 @@ namespace
             plugin.setColour (juce::Label::textColourId, txui::dim);
             addAndMakeVisible (plugin);
 
-            dontShow.setButtonText (commonText ("about_dont_show"));
-            dontShow.setToggleState (! aboutShouldOpenAutomatically(), juce::dontSendNotification);
-            dontShow.onClick = [this]
-            {
-                auto s = openSettings();
-                s->setValue (kHide, dontShow.getToggleState());
-                s->saveIfNeeded();
-            };
-            if (! kPro)
-                addAndMakeVisible (dontShow);
-
             close.setButtonText (commonText ("about_close"));
             close.onClick = [this]
             {
@@ -102,7 +69,6 @@ namespace
             r.removeFromTop (10);
             auto bottom = r.removeFromBottom (32);
             close.setBounds (bottom.removeFromRight (110));
-            dontShow.setBounds (bottom.removeFromLeft (240));
             r.removeFromBottom (8);
             plugin.setBounds (r.removeFromBottom (20));
             r.removeFromBottom (6);
@@ -112,7 +78,6 @@ namespace
     private:
         juce::Label title, plugin;
         juce::TextEditor text;
-        juce::ToggleButton dontShow;
         juce::TextButton close;
     };
 } // namespace
@@ -132,11 +97,6 @@ juce::var commonText()
 juce::String commonText (const char* key)
 {
     return commonText()[juce::Identifier (key)].toString();
-}
-
-bool aboutShouldOpenAutomatically()
-{
-    return ! openSettings()->getBoolValue (kHide, false);
 }
 
 juce::DialogWindow* showAboutWindow (juce::Component& around, juce::LookAndFeel& lnf,
@@ -191,45 +151,6 @@ void AboutButton::open()
     }
     auto* around = getTopLevelComponent();
     window = showAboutWindow (around != nullptr ? *around : *this, getLookAndFeel(), product, version);
-}
-
-void AboutButton::parentHierarchyChanged()
-{
-    juce::TextButton::parentHierarchyChanged();
-    if (! kPro && autoOpen && ! firstOpenScheduled && getParentComponent() != nullptr)
-        scheduleFirstOpen();
-}
-
-void AboutButton::scheduleFirstOpen()
-{
-    firstOpenScheduled = true;
-    if (! openedInThisModule.load())
-    {
-        triesLeft = 24;          // se espera hasta ~6 s a que el host muestre el editor
-        startTimer (250);
-    }
-}
-
-void AboutButton::timerCallback()
-{
-    if (! autoOpen || openedInThisModule.load() || --triesLeft < 0)
-    {
-        stopTimer();
-        return;
-    }
-    if (! isShowing())
-        return;
-
-    stopTimer();
-    openedInThisModule = true;
-    auto s = openSettings();
-    const int pid = (int) TX_GETPID();
-    // El usuario no la quiere, u otro plugin de la suite ya la ha abierto en este mismo host
-    if (s->getBoolValue (kHide, false) || s->getIntValue (kShownPid, -1) == pid)
-        return;
-    s->setValue (kShownPid, pid);
-    s->saveIfNeeded();
-    open();
 }
 
 } // namespace tx

@@ -7,7 +7,7 @@ namespace tx
 {
 /**
     Pie de ventana con el estado de la licencia, igual en todos los plugins TxSound:
-    estado (titular y caducidad, aviso a 30 dias, o MODO DEMO con el estado de la demo),
+    estado (titular y caducidad, aviso a 30 dias, o los dias que quedan de demo),
     "Copiar ID", "Pegar licencia" y "Archivo..." (.txlic). Se coloca al fondo del editor.
 */
 class LicenceFooter : public juce::Component, private juce::Timer, private juce::ChangeListener
@@ -15,9 +15,6 @@ class LicenceFooter : public juce::Component, private juce::Timer, private juce:
 public:
     explicit LicenceFooter (lic::Manager& manager, std::function<void()> onChanged = nullptr);
     ~LicenceFooter() override;
-
-    /** Texto de la demo de este plugin (p. ej. [this] { return proc.demoGate.statusText(); }). */
-    void setDemoStatusText (std::function<juce::String()> fn) { demoStatusText = std::move (fn); refresh(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -33,7 +30,6 @@ private:
 
     lic::Manager& lic;
     std::function<void()> onChanged;
-    std::function<juce::String()> demoStatusText;
     juce::Label status;
     juce::TextButton copy, paste, file;
     std::unique_ptr<juce::FileChooser> chooser;

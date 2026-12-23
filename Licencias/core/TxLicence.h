@@ -12,6 +12,7 @@
 //               iss=AAAA-MM-DD
 //               exp=AAAA-MM-DD | never
 //               prod=* | strip,fx,...
+//               tipo=edu | pro | cortesia | lote   (desde el 23 dic 2026; las licencias anteriores no la llevan)
 //               hw=* | TX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-C,TX-...
 //
 // ID de equipo: 3 huellas de 40 bits (MachineGuid, UUID SMBIOS, serie del volumen de Windows),
@@ -54,6 +55,9 @@ inline constexpr Product kProducts[] = {
     { "smooth-pro",  "Smooth Pro" },
     { "entrega-pro", "Entrega Pro" },
     { "modulos-pro", "Módulos Pro" },
+    // 23 dic 2026: ecualizador grafico de 32 bandas
+    { "geq",         "EQ Gráfica" },
+    { "geq-pro",     "EQ Gráfica Pro" },
 };
 const char* productName (std::string_view code);   // nullptr si el codigo no existe
 bool isKnownProduct (std::string_view code);
@@ -83,11 +87,23 @@ int addMonths (int days, int months);        // fin de mes ajustado (31 ene + 1 
 // ---------------------------------------------------------------- licencia
 inline constexpr int kNever = 0x7fffffff;
 
+// Tipos de licencia. Informan (titulo y pie de los plugins, registro): lo que abre cada una sale de sus productos.
+//   edu       gratuita y perpetua, hasta 2 equipos, solo ediciones EDU
+//   pro       la de pago
+//   cortesia  funciona como la Pro, a nombre del destinatario
+//   lote      codigos EDU para un centro: uno por puesto, sin atarlos a un equipo
+inline constexpr const char* kTypes[] = { "edu", "pro", "cortesia", "lote" };
+inline constexpr int kMaxEduMachines = 2;
+const char* typeName (std::string_view type);        // "EDU", "Pro", "Cortesía", "EDU (centro)"; "" si no se conoce
+bool isProProduct (std::string_view code);           // los que acaban en -pro, y Connect
+std::vector<std::string> productsForType (std::string_view type);   // los que ofrece la app para ese tipo
+
 struct Licence
 {
     std::string keyId;                  // 16 hex
     std::string serial;
     std::string holder;                 // UTF-8
+    std::string type;                   // vacio en las licencias antiguas
     int issued = 0;
     int expires = kNever;
     std::vector<std::string> products;  // {"*"} = toda la suite (actual y futura)

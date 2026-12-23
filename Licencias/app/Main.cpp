@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <set>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_data_structures/juce_data_structures.h>
@@ -251,6 +252,29 @@ public:
         addAndMakeVisible (pill);
         pill.onClick = [this] { keyMenu(); };
 
+        section (lType, "TIPO DE LICENCIA");
+        const std::pair<const char*, const char*> types[] = {
+            { "edu",      "Gratuita y perpetua, hasta 2 equipos, solo ediciones EDU" },
+            { "pro",      "La de pago: ediciones Pro y Connect" },
+            { "cortesia", "Funciona como la Pro, a nombre del destinatario" },
+            { "lote",     "Para centros: varios códigos EDU de una vez, uno por puesto, sin atarlos a un equipo" } };
+        for (auto& ty : types)
+        {
+            auto* b = typeBtns.add (new TextButton (T (txlic::typeName (ty.first))));
+            b->setTooltip (T (ty.second));
+            b->setClickingTogglesState (true);
+            b->setRadioGroupId (102);
+            b->getProperties().set ("type", String (ty.first));
+            b->onClick = [this, b] { if (b->getToggleState()) typeChanged(); };
+            addAndMakeVisible (b);
+        }
+        section (lCount, T ("CÓDIGOS"));
+        edit (countEdit, "20");
+        countEdit.setInputRestrictions (3, "0123456789");
+        countEdit.setText ("20", false);
+        countEdit.setJustification (Justification::centred);
+        countEdit.setTooltip (T ("Cuántos códigos hay que hacer para el centro (hasta 500)"));
+
         section (lName, "TITULAR");
         edit (nameEdit, T ("p. ej. Chema – TxSound"));
         nameEdit.setText (settings->getValue ("titular"), false);
@@ -347,7 +371,12 @@ public:
         updateIdHint();
         refreshKeyStatus();
         refreshLast();
-        setSize (660, 964);
+        for (auto* b : typeBtns)
+            if (b->getProperties()["type"].toString() == settings->getValue ("tipo", "edu"))
+                b->setToggleState (true, dontSendNotification);
+        if (settings->containsKey ("tipo")) showTypeControls();
+        else                                typeChanged();
+        setSize (660, 1004);
     }
 
     tx::Logo logo;
@@ -386,6 +415,16 @@ public:
         pill.setBounds (getWidth() - 32 - 168, 36, 168, 32);
         r.removeFromTop (116);
 
+        {   // tipo
+            auto row = r.removeFromTop (20 + 38);
+            auto right = row.removeFromRight (90);
+            row.removeFromRight (8);
+            lCount.setBounds (right.removeFromTop (20)); countEdit.setBounds (right);
+            lType.setBounds (row.removeFromTop (20));
+            const int w = (row.getWidth() - 3 * 8) / 4;
+            for (auto* b : typeBtns) { b->setBounds (row.removeFromLeft (w)); row.removeFromLeft (8); }
+        }
+        r.removeFromTop (14);
         {   // titular + correo
             auto row = r.removeFromTop (20 + 44);
             auto left = row.removeFromLeft (row.getWidth() * 55 / 100 - 6);
@@ -429,7 +468,7 @@ public:
         r.removeFromTop (8);
         genBtn.setBounds (r.removeFromTop (50));
         r.removeFromTop (12);
-        out.setBounds (r.removeFromTop (104));
+        out.setBounds (r.removeFromTop (72));
         r.removeFromTop (8);
         {
             auto row = r.removeFromTop (34);
@@ -849,16 +888,100 @@ private:
         return -1;
     }
 
+    String selectedType() const
+    {
+        for (auto* b : typeBtns) if (b->getToggleState()) return b->getProperties()["type"].toString();
+        return "edu";
+    }
+
+    void showTypeControls()
+    {
+        const bool batch = selectedType() == "lote";
+        lCount.setVisible (batch);
+        countEdit.setVisible (batch);
+        idEdit.setEnabled (! batch);
+        idEdit.setAlpha (batch ? 0.35f : 1.0f);
+        pasteBtn.setEnabled (! batch);
+        teamsBtn.setEnabled (! batch);
+        nameEdit.setTextToShowWhenEmpty (batch ? T ("p. ej. Escuela de sonido – grupo A") : T ("p. ej. Chema – TxSound"), dim.withAlpha (0.6f));
+        genBtn.setButtonText (batch ? T ("Generar códigos") : T ("Generar licencia"));
+    }
+
+    /** Al cambiar de tipo se proponen sus plugins y su validez; luego se pueden cambiar a mano. */
+    void typeChanged()
+    {
+        const auto type = selectedType();
+        const auto codes = txlic::productsForType (S (type));
+        for (auto* b : prodBtns)
+            b->setToggleState (std::find (codes.begin(), codes.end(), S (b->getProperties()["code"].toString())) != codes.end(), dontSendNotification);
+        allBtn.setToggleState (false, dontSendNotification);
+        if (type == "edu" || type == "cortesia")
+            for (auto* b : validBtns) b->setToggleState ((int) b->getProperties()["months"] == 0, dontSendNotification);
+        showTypeControls();
+        updateIdHint();
+    }
+
+    /** Lote para un centro: N licencias EDU con su numero de puesto. Salen en un CSV (para repartirlas) y en .txlic sueltos. */
+    void generateBatch (const String& holder, int months, const std::vector<std::string>& prods)
+    {
+        const int count = countEdit.getText().getIntValue();
+        if (count < 1 || count > 500) { say (T ("Códigos"), T ("Escribe cuántos códigos hacen falta (de 1 a 500).")); return; }
+        if (! unlock()) return;
+
+        const auto issued = txlic::todayLocal();
+        auto dir = data.getChildFile ("Licencias").getChildFile (File::createLegalFileName (T ("Lote ") + holder + " " + U (txlic::formatDate (issued)))).getNonexistentSibling();
+        if (! dir.createDirectory()) { say (T ("Códigos"), T ("No se ha podido crear la carpeta ") + dir.getFullPathName()); return; }
+
+        String csv = String::fromUTF8 ("\xEF\xBB\xBF") + "Puesto;Serie;Titular;Caduca;Licencia\r\n";
+        std::set<std::string> serials;
+        for (int i = 1; i <= count; ++i)
+        {
+            const auto place = String (i).paddedLeft ('0', String (count).length());
+            txlic::Licence l;
+            l.type = "lote";
+            l.issued = issued;
+            do l.serial = txlic::newSerial (issued); while (! serials.insert (l.serial).second);
+            l.holder = S (holder + T (" · puesto ") + place);
+            l.expires = months == 0 ? txlic::kNever : txlic::addMonths (issued, months);
+            l.products = prods;
+            l.anyMachine = true;
+            const auto tok = txlic::signLicence (l, key);
+            if (! txlic::verify (tok, key.pub, prods[0], txlic::currentMachine(), issued).ok())
+            { say ("Error interno", T ("Un código no supera la verificación. No se ha seguido.")); return; }
+
+            lastToken = U (tok);
+            dir.getChildFile ("puesto " + place + " " + U (l.serial) + ".txlic").replaceWithText (lastToken + "\r\n");
+            csv << place << ";" << U (l.serial) << ";" << csvField (U (l.holder)) << ";"
+                << (l.expires == txlic::kNever ? T ("perpetua") : U (txlic::formatDateEs (l.expires))) << ";" << lastToken << "\r\n";
+            appendLog (l, emailEdit.getText().trim(), { T ("cualquiera (lote)") }, prods);
+        }
+        const auto list = dir.getChildFile ("codigos.csv");
+        list.replaceWithText (csv);
+
+        lastHolder = holder;
+        lastSerial = "lote";
+        lastToken = {};         // aqui no hay una licencia que copiar o mandar: es la carpeta
+        out.setText (String (count) + T (" códigos EDU para ") + holder + "\n\n" + dir.getFullPathName() + "\n\n"
+                     + T ("codigos.csv: la lista completa (se abre en Excel).\nUn .txlic por puesto, para mandarlos sueltos."), false);
+        flash (String (count) + T (" códigos generados."));
+        refreshLast();
+        dir.revealToUser();
+    }
+
     void generate()
     {
+        const auto type = selectedType();
         const auto holder = nameEdit.getText().trim();
         if (holder.isEmpty()) { say ("Falta el titular", T ("Escribe el nombre del titular.")); return; }
         if (holder.length() > 80) { say ("Titular", T ("El titular es demasiado largo (máximo 80 caracteres).")); return; }
 
+        const bool batch = type == "lote";
         StringArray names; String problems;
-        const auto machines = parseIds (names, problems);
+        const auto machines = batch ? std::vector<txlic::Machine>() : parseIds (names, problems);
         if (problems.isNotEmpty()) { say ("ID no valido", problems); return; }
-        if (machines.empty()) { say ("Falta el equipo", T ("Pega el ID del equipo (o elige «Mis equipos»).")); return; }
+        if (type == "edu" && (int) machines.size() > txlic::kMaxEduMachines)
+        { say ("Demasiados equipos", T ("Una licencia EDU vale para 2 equipos como máximo.")); return; }
+        if (! batch && machines.empty()) { say ("Falta el equipo", T ("Pega el ID del equipo (o elige «Mis equipos»).")); return; }
         if (machines.size() > 8) { say ("Demasiados equipos", T ("Máximo 8 equipos por licencia.")); return; }
 
         const int months = selectedMonths();
@@ -868,6 +991,16 @@ private:
         if (allBtn.getToggleState()) prods = { "*" };
         else for (auto* b : prodBtns) if (b->getToggleState()) prods.push_back (S (b->getProperties()["code"].toString()));
         if (prods.empty()) { say ("Faltan los plugins", T ("Elige al menos un plugin (o «Todos»).")); return; }
+        if ((type == "edu" || batch) && (prods[0] == "*" || std::any_of (prods.begin(), prods.end(), [] (const auto& p) { return txlic::isProProduct (p); })))
+        { say ("Plugins", T ("Una licencia EDU no puede incluir ediciones Pro ni Connect. «Todos» también las incluye: elige los plugins uno a uno.")); return; }
+
+        settings->setValue ("tipo", type);
+        if (batch)
+        {
+            generateBatch (holder, months, prods);
+            settings->saveIfNeeded();
+            return;
+        }
 
         if (! unlock()) return;
         if (keyState() == KeyState::NotIntegrated
@@ -878,6 +1011,7 @@ private:
             return;
 
         txlic::Licence l;
+        l.type = S (type);
         l.issued = txlic::todayLocal();
         l.serial = txlic::newSerial (l.issued);
         l.holder = S (holder);
@@ -896,7 +1030,7 @@ private:
 
         String summary;
         summary << lastToken << "\n\n"
-                << T ("Serie ") << lastSerial << T (" · ") << holder << T (" · ")
+                << T (txlic::typeName (l.type)) << T (" · serie ") << lastSerial << T (" · ") << holder << T (" · ")
                 << (l.expires == txlic::kNever ? T ("perpetua") : T ("hasta ") + U (txlic::formatDateEs (l.expires))) << "\n"
                 << "Plugins: " << productList (prods) << "\n"
                 << "Equipos: " << names.joinIntoString (", ");
@@ -943,7 +1077,7 @@ private:
         row.add (csvField (U (l.holder)));
         row.add (csvField (email));
         row.add (l.expires == txlic::kNever ? T ("perpetua") : U (txlic::formatDateEs (l.expires)));
-        row.add (csvField (productList (prods)));
+        row.add (csvField (T (txlic::typeName (l.type)) + ": " + productList (prods)));
         row.add (csvField (names.joinIntoString (", ")));
         row.add (csvField (ids.joinIntoString (" ")));
         row.add (csvField (SystemStats::getComputerName()));
@@ -1022,7 +1156,7 @@ private:
             r << "\n";
             if (c.status == txlic::Status::Valid || c.status == txlic::Status::Expired || c.status == txlic::Status::OtherKey)
             {
-                r << T ("   Serie ") << U (l.serial) << T (" · ") << U (l.holder) << "\n"
+                r << T ("   Serie ") << U (l.serial) << T (" · ") << U (l.holder) << (l.type.empty() ? String() : T (" · tipo ") + T (txlic::typeName (l.type))) << "\n"
                   << T ("   Emitida ") << U (txlic::formatDateEs (l.issued)) << T (" · ")
                   << (l.expires == txlic::kNever ? T ("perpetua") : T ("caduca ") + U (txlic::formatDateEs (l.expires))
                       + (c.status == txlic::Status::Valid ? T (" (quedan ") + String (c.daysLeft) + T (" días)") : String())) << "\n"
@@ -1067,7 +1201,9 @@ private:
     Label lName, lEmail, lId, idHint, lValid, lProd, lLast, lastLine;
     TextEditor nameEdit, emailEdit, idEdit, out;
     TextButton pasteBtn, teamsBtn, allBtn, genBtn, mailBtn, copyBtn, saveBtn, logBtn, checkBtn, folderBtn;
-    OwnedArray<TextButton> validBtns, prodBtns;
+    OwnedArray<TextButton> validBtns, prodBtns, typeBtns;
+    Label lType, lCount;
+    TextEditor countEdit;
     String lastToken, lastHolder, lastSerial, flashText;
     Rectangle<int> flashArea;
     int lastSep = 0;
