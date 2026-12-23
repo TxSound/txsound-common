@@ -58,6 +58,11 @@ inline constexpr Product kProducts[] = {
     // 23 dic 2026: ecualizador grafico de 32 bandas
     { "geq",         "EQ Gráfica" },
     { "geq-pro",     "EQ Gráfica Pro" },
+    // 23 dic 2026: copiar la curva de una referencia, y masterizar
+    { "cloner",      "EQ Cloner" },
+    { "cloner-pro",  "EQ Cloner Pro" },
+    { "master",      "Masterizador" },
+    { "master-pro",  "Masterizador Pro" },
 };
 const char* productName (std::string_view code);   // nullptr si el codigo no existe
 bool isKnownProduct (std::string_view code);

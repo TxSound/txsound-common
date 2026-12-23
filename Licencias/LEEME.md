@@ -89,6 +89,10 @@ Un equipo coincide si coinciden **2 de las 3** huellas. Así sobrevive a **uno**
 | `modulos-pro` | Módulos sueltos Pro | txsound-channel-strip |
 | `geq` | EQ Gráfica | txsound-eq-grafica |
 | `geq-pro` | EQ Gráfica Pro | txsound-eq-grafica |
+| `cloner` | EQ Cloner | txsound-eq-cloner |
+| `cloner-pro` | EQ Cloner Pro | txsound-eq-cloner |
+| `master` | Masterizador | txsound-masterizador |
+| `master-pro` | Masterizador Pro | txsound-masterizador |
 
 **Ediciones Pro y módulos sueltos (14 dic 2026).** Cada plugin se compila también en edición Pro (`TXSOUND_PRO=1`, ver `Source/TxEdition.h`): misma calidad de sonido, análisis y Asistente, con las herramientas añadidas de REPARTO-EDU-PRO.md, sin ayuda didáctica, sin modo alumno y con una ventana «Acerca de» en lugar de «Sobre estos plugins». Cada Pro tiene su código propio: la licencia educativa no abre la Pro ni al revés. Los módulos sueltos del Strip usan `modulos` / `modulos-pro`, no `strip`. **`prod=*` («Todos») abre también las Pro y los sueltos**, como cualquier plugin futuro. En la app, los códigos nuevos salen como casillas (5 por fila); hay que usar la app compilada desde esta versión de common o una posterior.
 
