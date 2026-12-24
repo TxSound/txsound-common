@@ -66,7 +66,6 @@ static void bypass (juce::AudioPluginInstance& p)
     auto* b = param (p, "Bypass del plugin");
     ver (b != nullptr && p.getBypassParameter() != nullptr && p.getBypassParameter() != b && b->getValue() < 0.5f, "tiene bypass, y viene quitado; el de la ranura sigue aparte");
     if (b == nullptr) return;
-    if (b == nullptr) return;
     const int canales = juce::jmax (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels(), 2), n = 480, bloques = 300, lat = p.getLatencySamples();
     juce::AudioBuffer<float> io (canales, n), entra (1, n * bloques), sale (1, n * bloques);
     juce::MidiBuffer m;

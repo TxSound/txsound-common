@@ -42,6 +42,13 @@ set(TXCOMMON_DSP_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/doctor/PluginDoctor.cpp
     CACHE INTERNAL "Fuentes comunes sin interfaz (tambien para pruebas)")
 
+# Channel Strip, DeNoise y Smooth llevan su propio asistente, con los mismos nombres de archivo: el comun no entra
+if(EXISTS "${CMAKE_SOURCE_DIR}/Source/ui/AssistantPanel.cpp")
+    set(TXCOMMON_ASSIST_SOURCES)
+else()
+    set(TXCOMMON_ASSIST_SOURCES ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AssistantPanel.cpp ${CMAKE_CURRENT_LIST_DIR}/Source/assistant/AssistantEngine.cpp)
+endif()
+
 set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/TXLookAndFeel.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/NeedleVu.cpp
@@ -53,8 +60,7 @@ set(TXCOMMON_UI_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/DoctorView.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AboutWindow.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ui/Logo.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/Source/ui/AssistantPanel.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/Source/assistant/AssistantEngine.cpp
+    ${TXCOMMON_ASSIST_SOURCES}
     CACHE INTERNAL "Fuentes comunes de interfaz")
 
 # Base de analisis del boton «Aprender» (C++ puro: vale tambien para las pruebas sin JUCE)
