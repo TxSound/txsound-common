@@ -241,6 +241,8 @@ static void automatizacion()
             auto r = pasar (*p, 48000, 48000, fijo (128), grave);
             quieto = juce::jmax (quieto, brusco (r.audio, 24000, 48000));
         }
+        // Control: el mismo tramo sin mover nada (algun plugin tiene sus propios escalones)
+        quieto = juce::jmax (quieto, brusco (pasar (*p, 48000, 48000, fijo (128), grave).audio, 2432, 48000));
         bool arriba = false;
         auto r = pasar (*p, 48000, 48000, fijo (128), [&, desfase = (juce::int64) 0] (juce::int64 i, int c) { return grave (i, c); }, [&] (int pos) { if (pos % 2432 == 0) { arriba = ! arriba; x->setValueNotifyingHost (arriba ? 0.0f : 1.0f); } });
         mueve = brusco (r.audio, 2432, 48000);
@@ -251,6 +253,49 @@ static void automatizacion()
     }
     nota (juce::String (n) + " parametros; con salto al automatizar: " + juce::String (lista.size()));
     for (auto& l : lista) std::cout << "       " << l << std::endl;
+}
+
+// Automatizacion como la de un proyecto: de un extremo al otro en 250 ms, con un valor por bloque de 128
+static void rampa()
+{
+    auto grave = [] (juce::int64 i, int) { return 0.25f * (float) std::sin ((double) i * juce::MathConstants<double>::twoPi * 110.0 / 48000.0); };
+    auto base = cargar();
+    int n = 0;
+    juce::StringArray lista;
+    for (int k = 0; k < base->getParameters().size(); ++k)
+    {
+        auto* b = base->getParameters()[k];
+        if (! propio (b) || (b->isDiscrete() && b->getNumSteps() < 50)) continue;
+        ++n;
+        auto p = cargar (48000, 128);
+        p->prepareToPlay (48000, 128);
+        auto* x = p->getParameters()[k];
+        float quieto = 0;
+        for (float v : { 0.0f, 0.5f, 1.0f })
+        {
+            x->setValueNotifyingHost (v);
+            pasar (*p, 48000, 24000, fijo (128), [&] (juce::int64 i, int c) { return grave (i, c); });
+            quieto = juce::jmax (quieto, brusco (pasar (*p, 48000, 48000, fijo (128), [&] (juce::int64 i, int c) { return grave (i + 24000, c); }).audio, 2, 48000));
+        }
+        const float mueve = brusco (pasar (*p, 48000, 48000, fijo (128), [&] (juce::int64 i, int c) { return grave (i + 24000, c); },
+            [&] (int pos) { const float f = (float) (pos % 24000) / 12000.0f; x->setValueNotifyingHost (f < 1 ? 1 - f : f - 1); }).audio, 2, 48000);
+        if (mueve > juce::jmax (0.004f, quieto * 3.0f)) lista.add (x->getName (40) + " (" + id (x) + ") " + juce::String (mueve, 4) + " frente a " + juce::String (quieto, 4));
+        if (n % 10 == 0) bombear (1);
+    }
+    nota (juce::String (n) + " mandos en rampa; con chasquido: " + juce::String (lista.size()));
+    for (auto& l : lista) std::cout << "       " << l << std::endl;
+}
+
+// Un tono fijo durante 6 s sin tocar nada: donde hay escalones
+static void tono()
+{
+    auto p = cargar (48000, 128);
+    p->prepareToPlay (48000, 128);
+    auto r = pasar (*p, 48000, 48000 * 6, fijo (128), [] (juce::int64 i, int) { return 0.25f * (float) std::sin ((double) i * juce::MathConstants<double>::twoPi * 110.0 / 48000.0); });
+    juce::StringArray donde;
+    for (int i = 4800; i < 48000 * 6; i += 480)
+        if (const float x = brusco (r.audio, i, i + 480); x > 0.01f) donde.add (juce::String (i / 48) + " ms: " + juce::String (x, 3));
+    nota ("latencia " + juce::String (p->getLatencySamples()) + "; escalones con un tono fijo: " + juce::String (donde.size()) + "  " + donde.joinIntoString (", ").substring (0, 600));
 }
 
 static void ventana()
@@ -278,8 +323,15 @@ static void ventana()
     const auto a = medida();
     abrir (40);
     bombear (400);
-    const auto b = medida();
-    ver (b[0] - a[0] < 15 && b[1] - a[1] < 20 && b[2] - a[2] < 20, "40 veces mas: memoria " + juce::String (a[0], 1) + " -> " + juce::String (b[0], 1) + " MB, GDI " + juce::String (a[1]) + " -> " + juce::String (b[1]) + ", ventanas " + juce::String (a[2]) + " -> " + juce::String (b[2]));
+    auto b = medida();
+    if (b[0] - a[0] >= 8)       // si sube, otras 80: lo que cuenta es si sigue subiendo
+    {
+        abrir (40); bombear (400); const auto m1 = medida();
+        abrir (40); bombear (400); const auto m2 = medida();
+        nota ("memoria tanda a tanda: " + juce::String (a[0], 1) + " " + juce::String (b[0], 1) + " " + juce::String (m1[0], 1) + " " + juce::String (m2[0], 1) + " MB");
+        b = m2; b[0] = a[0] + m2[0] - m1[0];
+    }
+    ver (b[0] - a[0] < 8 && b[1] - a[1] < 20 && b[2] - a[2] < 20, "40 veces mas: memoria " + juce::String (a[0], 1) + " -> " + juce::String (b[0], 1) + " MB, GDI " + juce::String (a[1]) + " -> " + juce::String (b[1]) + ", ventanas " + juce::String (a[2]) + " -> " + juce::String (b[2]));
     // Quitarlo con la ventana recien cerrada, y ponerlo y quitarlo muchas veces
     p.reset();
     const auto c = medida();
@@ -381,6 +433,8 @@ int main (int argc, char** argv)
     if (que == "extremos") extremos();
     if (que == "estado") estado();
     if (que == "automatizacion") automatizacion();
+    if (que == "rampa") rampa();
+    if (que == "tono") tono();
     if (que == "ventana") ventana();
     if (que == "copias") copias();
     if (que == "latencia") latencia();
