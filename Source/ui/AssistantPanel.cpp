@@ -393,6 +393,7 @@ void AssistantPanel::updateButtons()
 void AssistantPanel::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     status.setText (engine.getStatus(), juce::dontSendNotification);
+    status.setTooltip (engine.getStatus());         // si no cabe entero
     rebuildCombos();
     studentToggle.setToggleState (engine.studentMode, juce::dontSendNotification);
     rebuildCards();
@@ -404,8 +405,19 @@ void AssistantPanel::timerCallback()
     if (engine.isCapturing())
     {
         updateButtons();
+
+        // Llena, o ya no suena nada: se analiza sin tener que volver a pulsar
+        const auto clock = juce::Time::getMillisecondCounter();
+        if (const double s = engine.capturedSeconds(); s != heardSeconds || s < engine.config.minSeconds) { heardSeconds = s; heardAt = clock; }
+        const auto problem = engine.captureProblem();
+        if (problem.isEmpty() && (engine.captureFull() || clock - heardAt > 3000))
+        {
+            engine.analyseCapture();
+            updateButtons();
+            return;
+        }
         const auto least = juce::String (juce::roundToInt (engine.config.minSeconds));
-        status.setText (engine.captureFull() ? T ("Captura llena: pulsa «Parar y analizar».")
+        status.setText (problem.isNotEmpty() ? problem : engine.captureFull() ? T ("Captura llena: pulsa «Parar y analizar».")
                         : engine.config.listening.isNotEmpty() ? engine.config.listening
                         : T ("Escuchando la entrada… reproduce la pista (mínimo ") + least + T (" s con señal)."), juce::dontSendNotification);
     }

@@ -113,6 +113,9 @@ void AssistantEngine::pushAudio (const float* const* ch, int nc, int n, const fl
         for (int c = 0; c < nk && silent; ++c)
             for (int i = 0; i < n && silent; ++i) silent = key[c][i] == 0.0f;
 
+        for (int c = 0; c < nk && ! keyHeard.load(); ++c)
+            for (int i = 0; i < n; ++i) if (std::abs (key[c][i]) > 1.0e-3f) { keyHeard.store (true); break; }
+
         const int pos = capPos.load();
         const int len = juce::jmin (n, capture.getNumSamples() - pos);
         if (! silent && len > 0)
@@ -136,6 +139,7 @@ void AssistantEngine::startCapture()
     capture.setSize (hostChannels, size, false, true, false);
     captureKey.setSize (hostKeyChannels, hostKeyChannels > 0 ? size : 0, false, true, false);
     capPos.store (0);
+    keyHeard.store (false);
     armed.store (true);
     sendChangeMessage();
 }
@@ -150,6 +154,14 @@ void AssistantEngine::stopCapture()
 
 double AssistantEngine::capturedSeconds() const { return capPos.load() / juce::jmax (1.0, captureRate); }
 bool AssistantEngine::captureFull() const { return capture.getNumSamples() > 0 && capPos.load() >= capture.getNumSamples(); }
+
+juce::String AssistantEngine::captureProblem() const
+{
+    if (! config.usesKey) return {};
+    if (hostKeyChannels == 0)                             return T ("La entrada lateral no está conectada: envíale la llave y vuelve a pulsar «Aprender».");
+    if (capturedSeconds() > 2.0 && ! keyHeard.load())     return T ("No llega nada por la entrada lateral: comprueba el envío a la llave.");
+    return {};
+}
 
 juce::String AssistantEngine::getStatus() const
 {
@@ -183,23 +195,65 @@ void AssistantEngine::setParam (const juce::String& id, float v)
     }
 }
 
+namespace
+{
+/** «Umbral −40,0 → −53,5 dBFS», con los mismos numeros que ensena el mando. Vacio: ya estaba ahi. */
+juce::String changeOf (juce::RangedAudioParameter* p, float from, float to)
+{
+    if (p == nullptr) return {};
+    const auto a = p->getText (p->convertTo0to1 (from), 24), b = p->getText (p->convertTo0to1 (to), 24);
+    return a == b ? juce::String() : p->getName (40) + " " + a + T (" → ") + b + (p->getLabel().isNotEmpty() && ! b.endsWith (p->getLabel()) ? " " + p->getLabel() : juce::String());
+}
+}
+
+juce::StringArray AssistantEngine::put (const std::vector<Suggestion*>& list)
+{
+    juce::StringArray changed;
+    const auto before = currentParams();
+    for (auto* s : list)
+    {
+        for (auto& p : s->params) setParam (u8 (p.first), p.second);
+        s->applied = true;
+    }
+    const auto after = currentParams();
+    for (auto& [id, v] : after)
+        if (const auto i = before.find (id); i != before.end())
+            if (const auto t = changeOf (state.getParameter (u8 (id)), i->second, v); t.isNotEmpty()) changed.add (t);
+    return changed;
+}
+
+void AssistantEngine::sayApplied (const juce::StringArray& changed)
+{
+    setStatus (changed.isEmpty() ? T ("No ha cambiado nada: los mandos ya estaban en esos valores.") : T ("Cambiado: ") + changed.joinIntoString (T (" · ")));
+    sendChangeMessage();
+}
+
+juce::String AssistantEngine::summary() const
+{
+    if (! hasReport()) return {};
+    juce::StringArray changes;
+    const auto now = currentParams();
+    for (auto& [id, v] : now)
+        if (float to = 0.0f; report->proposedValue (id, to))
+            if (const auto t = changeOf (state.getParameter (u8 (id)), v, to); t.isNotEmpty()) changes.add (t);
+    const auto heard = T ("Medidos ") + juce::String (juce::roundToInt (report->seconds)) + " s. ";
+    if (proposalHidden()) return heard + T ("Ahora te toca a ti: ajusta los mandos y compara.");
+    if (changes.isEmpty()) return heard + T ("No hay nada que cambiar: tus mandos ya están donde los pondría.");
+    return heard + T ("Aún no se ha tocado nada. Con «Aplicar todo»: ") + changes.joinIntoString (T (" · "));
+}
+
 void AssistantEngine::apply (Suggestion& s)
 {
-    for (auto& p : s.params) setParam (u8 (p.first), p.second);
-    s.applied = true;
-    sendChangeMessage();
+    sayApplied (put ({ &s }));
 }
 
 void AssistantEngine::applyAll()
 {
+    std::vector<Suggestion*> list;
     if (hasReport())
         for (auto& s : report->items)
-            if (s.appliesWithAll() && ! s.dismissed)
-            {
-                for (auto& p : s.params) setParam (u8 (p.first), p.second);
-                s.applied = true;
-            }
-    sendChangeMessage();
+            if (s.appliesWithAll() && ! s.dismissed) list.push_back (&s);
+    sayApplied (put (list));
 }
 
 bool AssistantEngine::launch (Job j)
@@ -325,9 +379,11 @@ void AssistantEngine::handleAsyncUpdate()
         const juce::ScopedLock sl (resultLock);
         if (pendingReport != nullptr)
         {
-            if (pendingReport->valid || report == nullptr)
+            const bool good = pendingReport->valid;
+            if (good || report == nullptr)
                 report = std::move (pendingReport);
             pendingReport.reset();
+            if (good) status = summary();
         }
         if (pendingStudentValid)
         {

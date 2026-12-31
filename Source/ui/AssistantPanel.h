@@ -70,6 +70,8 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Rectangle<int> summaryArea;
     juce::String shownReport;
+    double heardSeconds = 0.0;              // para analizar solo cuando deja de llegar senal
+    juce::uint32 heardAt = 0;
     bool dragOver = false;
 };
 

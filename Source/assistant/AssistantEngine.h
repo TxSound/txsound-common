@@ -47,6 +47,8 @@ public:
     bool isCapturing() const { return armed.load(); }
     double capturedSeconds() const;
     bool captureFull() const;
+    /** Lo que impide aprender mientras se captura: la entrada lateral sin conectar o sin senal. Vacio: todo va bien. */
+    juce::String captureProblem() const;
 
     // ---- Analisis (hilo de mensajes) -------------------------------------------------
     bool analyseCapture();
@@ -92,11 +94,14 @@ private:
     void handleAsyncUpdate() override;
     bool launch (Job);
     void setStatus (const juce::String&);
+    juce::StringArray put (const std::vector<Suggestion*>&);        // los mandos que han cambiado de verdad
+    void sayApplied (const juce::StringArray&);
+    juce::String summary() const;           // que se propone cambiar, o que no hace falta nada
 
     std::unique_ptr<Brain> worker;
     juce::AudioBuffer<float> capture, captureKey;
     std::atomic<int> capPos { 0 };
-    std::atomic<bool> armed { false }, writing { false };
+    std::atomic<bool> armed { false }, writing { false }, keyHeard { false };
     double captureRate = 48000.0, hostRate = 48000.0;
     int hostChannels = 2, hostKeyChannels = 0;
 
