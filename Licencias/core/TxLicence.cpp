@@ -391,7 +391,7 @@ Machine currentMachine()
 // ================================================================ licencia
 bool Licence::coversProduct (std::string_view code) const
 {
-    for (auto& p : products) if (p == "*" || p == code) return true;
+    for (auto& p : products) if (p == code || (p == "*" && code != kLimitedConnect)) return true;
     return false;
 }
 
@@ -424,7 +424,35 @@ std::string serializePayload (const Licence& l)
     if (l.anyMachine) h = "*";
     else for (auto& m : l.machines) h += (h.empty() ? "" : ",") + formatMachineId (m);
     s += "hw=" + h + "\n";
+    if (l.perSession)
+    {
+        s += "perm=1\n";
+        s += "use=" + clean (l.use) + "\n";
+        s += "con=" + clean (l.contact) + "\n";
+        s += "inst=" + std::to_string (l.installs) + "\n";
+        s += "rev=" + std::to_string (l.revision) + "\n";
+        s += "srv=" + clean (l.service) + "\n";
+        s += "spk=" + toHex (l.serviceKey.data(), l.serviceKey.size()) + "\n";
+        s += "fch=" + b64urlEncode (l.slip.data(), l.slip.size()) + "\n";
+    }
     return s;
+}
+
+std::string slipText (const Licence& l)
+{
+    return "TxSound ficha v1\nid=" + clean (l.serial)
+         + "\nexp=" + (l.expires == kNever ? std::string ("never") : formatDate (l.expires))
+         + "\ninst=" + std::to_string (l.installs)
+         + "\nrev=" + std::to_string (l.revision) + "\n";
+}
+
+static bool parseCount (std::string_view v, int64_t lo, int64_t hi, int64_t& out)
+{
+    if (v.empty() || v.size() > 12) return false;
+    int64_t n = 0;
+    for (char c : v) { if (c < '0' || c > '9') return false; n = n * 10 + (c - '0'); }
+    out = n;
+    return n >= lo && n <= hi;
 }
 
 bool parsePayload (std::string_view payload, Licence& out)
@@ -463,9 +491,18 @@ bool parsePayload (std::string_view payload, Licence& out)
             }
             haveHw = l.anyMachine || ! l.machines.empty();
         }
+        else if (k == "perm") { if (v != "1") return false; l.perSession = true; }
+        else if (k == "use") l.use = v;
+        else if (k == "con") l.contact = v;
+        else if (k == "inst") { int64_t n = 0; if (! parseCount (v, 1, 1000, n)) return false; l.installs = (int) n; }
+        else if (k == "rev") { if (! parseCount (v, 0, 99999999999, l.revision)) return false; }
+        else if (k == "srv") l.service = v;
+        else if (k == "spk") { if (! fromHex (v, l.serviceKey) || l.serviceKey.size() != 32) return false; }
+        else if (k == "fch") { if (! b64urlDecode (v, l.slip) || l.slip.size() != 64) return false; }
         // claves desconocidas: se ignoran (compatibilidad hacia delante dentro de v=2)
     }
     if (! (haveV && haveKid && haveIss && haveExp && haveProd && haveHw)) return false;
+    if (l.perSession && (l.service.empty() || l.serviceKey.size() != 32 || l.slip.size() != 64)) return false;
     out = std::move (l);
     return true;
 }
@@ -598,6 +635,9 @@ std::string statusText (const Check& c)
     switch (c.status)
     {
         case Status::Valid:
+            if (c.licence.perSession)
+                return "Licencia para " + c.licence.holder + (c.licence.use.empty() ? std::string() : " · " + c.licence.use)
+                     + (c.licence.expires == kNever ? std::string (" · sin caducidad") : " · válida hasta " + formatDateEs (c.licence.expires));
             return "Licencia: " + c.licence.holder
                  + (c.licence.expires == kNever ? std::string (" · perpetua")
                                                 : " · hasta " + formatDateEs (c.licence.expires));

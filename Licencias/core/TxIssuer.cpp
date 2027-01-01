@@ -67,9 +67,17 @@ bool generateKey (SecretKey& out)
 
 static const char kSignPrefix[] = "TxSound licence v2\n";
 
+std::vector<uint8_t> signText (const std::string& text, const SecretKey& key)
+{
+    std::vector<uint8_t> sig (64);
+    crypto_ed25519_sign (sig.data(), key.secret, (const uint8_t*) text.data(), text.size());
+    return sig;
+}
+
 std::string signLicence (Licence l, const SecretKey& key)
 {
     l.keyId = keyIdOf (key.pub);
+    if (l.perSession) l.slip = signText (slipText (l), key);
     const std::string payload = serializePayload (l);
     std::string msg = std::string (kSignPrefix) + payload;
     uint8_t sig[64];

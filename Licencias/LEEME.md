@@ -180,3 +180,9 @@ Cada plugin: `build-windows.yml` (pluginval nivel 5). Se lanza con `gh workflow 
 - No hay protección contra atrasar el reloj (el kit anterior la tenía y daba falsos positivos). Una licencia caducada vuelve a valer si se atrasa la fecha de Windows.
 - La demo antigua (`DemoNoise`, ruido periódico) se ha eliminado de common.
 - En la sesión no se pueden descargar los artefactos de Actions: cada build se revisa por el enlace del run.
+
+## Licencias limitadas de Connect (app 2.2)
+
+Se emiten en la app, en «Permisos de Connect…». Usan el producto `connect-permiso`: `*` no lo incluye y un Connect anterior a la 0.10 no lo acepta. Llevan además el uso permitido, con quién hablar, las instalaciones a la vez, la revisión y la dirección y clave pública del servicio de permisos. Cómo funciona todo: `docs/` del repositorio de Connect.
+
+La app guarda en su carpeta `limitadas.json` (aquí sí están los nombres), `servicio.json` y `TxSound_clave_servicio.txkey` (cifrada). `--autotest` las comprueba; con `TXLICENCIAS_BANCO=http://127.0.0.1:<puerto>` y `pruebas/servicio.ps1` de Connect en marcha, también las órdenes.

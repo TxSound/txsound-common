@@ -24,6 +24,10 @@ void keyFromSeed (const uint8_t seed[32], SecretKey& out);
 // Rellena keyId con la clave y firma. Devuelve el token TXL2.
 std::string signLicence (Licence l, const SecretKey& key);
 
+// Firma un texto suelto. Cada uso empieza por su propia primera linea («TxSound ficha v1», «TxSound orden v1»): una firma
+// de una cosa nunca vale para otra.
+std::vector<uint8_t> signText (const std::string& text, const SecretKey& key);
+
 std::string newSerial (int today);   // "TXS-AAAAMMDD-XXXX"
 
 // ---------------------------------------------------------------- archivo .txkey

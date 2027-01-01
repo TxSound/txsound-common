@@ -213,6 +213,8 @@ struct Pill : Component, SettableTooltipClient
     MouseCursor getMouseCursor() override { return MouseCursor::PointingHandCursor; }
 };
 
+#include "Permisos.h"
+
 //==============================================================================
 class MainComponent : public Component
 {
@@ -295,6 +297,7 @@ public:
         const auto savedProd = StringArray::fromTokens (settings->getValue ("productos", "*"), ",", {});
         for (auto& p : txlic::kProducts)
         {
+            if (String (p.code) == txlic::kLimitedConnect) continue;   // lleva mas datos: en «Permisos de Connect»
             auto* b = prodBtns.add (new TextButton (T (p.name)));
             b->setClickingTogglesState (true);
             b->getProperties().set ("code", String (p.code));
@@ -340,6 +343,9 @@ public:
         logBtn.onClick = [this] { auto f = logFile(); if (f.existsAsFile()) f.startAsProcess(); else say ("Registro", T ("Todavía no hay licencias emitidas.")); };
         addAndMakeVisible (checkBtn);  checkBtn.setButtonText (T ("Comprobar licencia…"));
         checkBtn.onClick = [this] { checkLicence(); };
+        addAndMakeVisible (permitBtn); permitBtn.setButtonText (T ("Permisos de Connect…"));
+        permitBtn.setTooltip (T ("Licencias limitadas de Connect: emitir, renovar, retirar el permiso y ver las horas"));
+        permitBtn.onClick = [this] { openPermits(); };
         addAndMakeVisible (folderBtn); folderBtn.setButtonText ("Carpeta");
         folderBtn.setTooltip (data.getFullPathName());
         folderBtn.onClick = [this] { data.startAsProcess(); };
@@ -436,7 +442,8 @@ public:
             saveBtn.setBounds (row.removeFromRight (130)); row.removeFromRight (8);
             copyBtn.setBounds (row.removeFromRight (96)); row.removeFromRight (8);
             mailBtn.setBounds (row.removeFromRight (96));
-            flashArea = row.withTrimmedLeft (4);
+            permitBtn.setBounds (row.removeFromLeft (168));
+            flashArea = row.withTrimmedLeft (10);
         }
         r.removeFromTop (16);
         lastSep = r.getY();
@@ -486,6 +493,8 @@ public:
         txlic::Check r; std::string err;
         check (st.install (tok, key.pub, "strip", here, txlic::todayLocal(), r, err), "instalar en el almacen");
 
+        permitTest (check);
+
         say ("ID de este equipo: " + U (txlic::formatMachineId (here)) + " (" + String (here.available()) + " huellas)");
         say (String ("Clave publica incrustada: ") + (embeddedKeyPresent() ? U (txlic::keyIdOf (txlic::kPublicKey)) : "ninguna (desarrollo)"));
         say ("Carpeta de datos: " + dataFolder().getFullPathName());
@@ -493,6 +502,38 @@ public:
         say (fails == 0 ? "AUTOTEST OK" : "AUTOTEST CON FALLOS");
         File::getCurrentWorkingDirectory().getChildFile ("txlicencias-autotest.log").replaceWithText (log);
         return fails;
+    }
+
+    // Licencias limitadas. Con TXLICENCIAS_BANCO (el servicio de prueba en este PC), tambien las ordenes de verdad
+    template <typename Check> static void permitTest (Check& check)
+    {
+        txlic::SecretKey k, sv;
+        txlic::generateKey (k);
+        txlic::generateKey (sv);
+        PermitService s { SystemStats::getEnvironmentVariable ("TXLICENCIAS_BANCO", "https://servicio.prueba"), U (txlic::toHex (sv.pub, 32)) };
+        const int day = txlic::todayLocal();
+        const auto l = permits::make (T ("Titular ñ"), T ("Un proyecto · prueba"), "el estudio", day + 30, 2, 3, {}, s);
+        const auto tok = permits::sign (l, k);
+        const auto here = txlic::currentMachine();
+        check (tok.isNotEmpty(), "emitir una licencia limitada");
+        check (! txlic::verify (S (tok), k.pub, "connect", here, day).ok(), "un Connect anterior no la acepta");
+        const auto again = permits::make (T ("Titular ñ"), "Otro", "el estudio", day + 60, 1, 4, U (l.serial), s);
+        check (permits::sign (again, k).isNotEmpty() && again.serial == l.serial, "renovar conserva el numero");
+        check (U (permits::order ("retirar", "TXS-1", "uno\nhacer=devolver", 5)).contains ("motivo=uno hacer=devolver\n"), "un motivo no puede colar otra orden");
+        if (! s.url.startsWith ("http://127.0.0.1:")) return;
+        int st = 0;
+        permits::ask (s.url + "/control?licencias=" + U (txlic::toHex (k.pub, 32)) + "&servicio=" + U (txlic::b64urlEncode (sv.seed, 32)) + "." + U (txlic::b64urlEncode (sv.pub, 32)), {}, st);
+        const auto h = permits::ask (s.url + "/salud", {}, st);
+        check (st == 200 && h["clave"].toString() == s.pub, "comprobar el servicio");
+        auto r = permits::send (s, "retirar", U (l.serial), T ("Fin del proyecto ñ"), k, st);
+        check (st == 200 && (int64) r["retirada"] > 0 && r["motivo"].toString() == T ("Fin del proyecto ñ"), "retirar");
+        r = permits::send (s, "devolver", U (l.serial), {}, k, st);
+        check (st == 200 && (int64) r["retirada"] == 0, "devolver");
+        permits::send (s, "retirar", U (l.serial), "x", sv, st);
+        check (st == 403, "con otra clave, no");
+        const auto f = permits::panelLink (s, k);
+        check (f.startsWith (s.url + "/panel#") && ! f.containsChar (' '), "enlace de horas");
+        File::getCurrentWorkingDirectory().getChildFile ("enlace-horas.txt").replaceWithText (f);
     }
 
 private:
@@ -1041,6 +1082,21 @@ private:
         say (T ("Resultado"), r.trim());
     }
 
+    // ------------------------------------------------------------------ licencias limitadas de Connect
+    void openPermits()
+    {
+        DialogWindow::LaunchOptions o;
+        auto* p = new PermitPanel (data, key, [this] { return unlock(); });
+        p->setLookAndFeel (&laf);
+        o.content.setOwned (p);
+        o.dialogTitle = "Permisos de Connect";
+        o.dialogBackgroundColour = bg1;
+        o.componentToCentreAround = this;
+        o.useNativeTitleBar = true;
+        o.resizable = false;
+        o.runModal();
+    }
+
     // ------------------------------------------------------------------ util
     void say (const String& title, const String& msg)
     {
@@ -1066,7 +1122,7 @@ private:
     Pill pill;
     Label lName, lEmail, lId, idHint, lValid, lProd, lLast, lastLine;
     TextEditor nameEdit, emailEdit, idEdit, out;
-    TextButton pasteBtn, teamsBtn, allBtn, genBtn, mailBtn, copyBtn, saveBtn, logBtn, checkBtn, folderBtn;
+    TextButton pasteBtn, teamsBtn, allBtn, genBtn, mailBtn, copyBtn, saveBtn, logBtn, checkBtn, folderBtn, permitBtn;
     OwnedArray<TextButton> validBtns, prodBtns;
     String lastToken, lastHolder, lastSerial, flashText;
     Rectangle<int> flashArea;
@@ -1103,6 +1159,20 @@ public:
         if (const int i = args.indexOf ("--snapshot"); i >= 0)
         {
             MainComponent c;
+            if (args.contains ("--permisos"))
+            {
+                txlic::SecretKey k;
+                PermitPanel p (dataFolder(), k, [] { return false; });
+                LicLaf laf;
+                p.setLookAndFeel (&laf);
+                p.list.selectRow (0);
+                auto img2 = p.createComponentSnapshot (p.getLocalBounds(), true, 1.0f);
+                FileOutputStream o2 (File::getCurrentWorkingDirectory().getChildFile (args[i + 1].unquoted()));
+                if (o2.openedOk()) { o2.setPosition (0); o2.truncate(); PNGImageFormat().writeImageToStream (img2, o2); }
+                p.setLookAndFeel (nullptr);
+                quit();
+                return;
+            }
             auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
             FileOutputStream os (File::getCurrentWorkingDirectory().getChildFile (args[i + 1].unquoted()));
             if (os.openedOk()) { os.setPosition (0); os.truncate(); PNGImageFormat().writeImageToStream (img, os); }

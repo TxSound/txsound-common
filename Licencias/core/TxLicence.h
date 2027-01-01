@@ -54,7 +54,11 @@ inline constexpr Product kProducts[] = {
     { "smooth-pro",  "Smooth Pro" },
     { "entrega-pro", "Entrega Pro" },
     { "modulos-pro", "Módulos Pro" },
+    // 1 ene 2027: licencia limitada de Connect, con permiso por sesion. Codigo aparte a proposito: un Connect anterior a la
+    // 0.10 no sabe pedir permiso, y asi tampoco la acepta. No la incluye «*».
+    { "connect-permiso", "Connect con permiso por sesión" },
 };
+inline constexpr const char* kLimitedConnect = "connect-permiso";
 const char* productName (std::string_view code);   // nullptr si el codigo no existe
 bool isKnownProduct (std::string_view code);
 
@@ -94,11 +98,22 @@ struct Licence
     std::vector<Machine> machines;      // vacio + anyMachine = cualquier equipo
     bool anyMachine = false;
 
+    // Licencia limitada (solo Connect). Con perSession = false no se escribe nada de esto: las demas salen igual que siempre.
+    bool perSession = false;            // pide permiso al servicio al empezar cada sesion
+    std::string use;                    // uso permitido, texto libre (UTF-8)
+    std::string contact;                // con quien hablar si caduca o falla (UTF-8)
+    int installs = 1;                   // instalaciones a la vez
+    int64_t revision = 0;               // segundos desde 1970: al renovar manda la mas nueva
+    std::string service;                // direccion del servicio (https://...)
+    std::vector<uint8_t> serviceKey;    // clave publica con la que firma los permisos (32 bytes)
+    std::vector<uint8_t> slip;          // firma de slipText: lo unico de la licencia que ve el servicio
+
     bool coversProduct (std::string_view code) const;
     bool coversMachine (const Machine& m) const;
 };
 
 std::string serializePayload (const Licence&);
+std::string slipText (const Licence&);       // numero, caducidad, instalaciones y revision: sin titular ni uso
 bool parsePayload (std::string_view payload, Licence& out);
 
 std::string keyIdOf (const uint8_t publicKey[32]);
